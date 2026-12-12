@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>投稿影片</title>
+<style>
+body{margin:0;font-family:system-ui,"Noto Sans TC",sans-serif;background:#12131a;color:#eee;display:flex;justify-content:center;padding:24px}
+.box{width:100%;max-width:560px}
+h1{font-size:22px}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #444;background:#1c1e29;color:#fff;font-size:16px}
+button{margin-top:12px;padding:12px 20px;border:0;border-radius:8px;background:#6c5ce7;color:#fff;font-size:16px;cursor:pointer}
+button:disabled{opacity:.5}
+#msg{margin-top:12px;min-height:24px}
+.ok{color:#55efc4}.err{color:#ff7675}
+small{color:#999}
+</style></head><body><div class="box">
+<h1>🎬 貼上影片連結</h1>
+<input id="url" placeholder="貼上 YouTube 或 .mp4 連結" autocomplete="off">
+<button id="go">送出</button>
+<div id="msg"></div>
+<small>支援：YouTube（含 Shorts、直播）、mp4 / webm 直連。投稿後需經管理員審核才會播放。</small>
+</div>
+<script src="config.js"></script><script src="common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+$('go').onclick = async () => {
+  const url = $('url').value.trim(), msg = $('msg');
+  msg.className = '';
+  if (!parseVideo(url)) { msg.className = 'err'; msg.textContent = '不支援這個連結，請貼 YouTube 或 mp4 連結'; return; }
+  if (url.length > 250) { msg.className = 'err'; msg.textContent = '連結太長'; return; }
+  $('go').disabled = true; msg.textContent = '送出中…';
+  try {
+    const title = await fetchTitle(url);
+    const r = await apiPost({ action: 'add', url, title });
+    if (r.ok) { msg.className = 'ok'; msg.textContent = '已送出，等待管理員播放 ✅'; $('url').value = ''; }
+    else { msg.className = 'err'; msg.textContent = r.error === 'full' ? '待播清單已滿，請稍後再試' : r.error === 'dup' ? '這部已經在清單中' : '送出失敗'; }
+  } catch (e) { msg.className = 'err'; msg.textContent = '連線失敗，請稍後再試'; }
+  $('go').disabled = false;
+};
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
+</script></body></html>
