@@ -29,16 +29,16 @@ function parseVideo(u) {
   return null;
 }
 async function apiGet() {
-  const r = await fetch(API + '?t=' + Date.now());
-  return r.json();
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 25000);
+  try { const r = await fetch(API + '?t=' + Date.now(), { signal: c.signal }); return await r.json(); }
+  finally { clearTimeout(t); }
 }
 async function apiPost(body) {
-  const r = await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(body)
-  });
-  return r.json();
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 30000);
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: c.signal });
+    return await r.json();
+  } finally { clearTimeout(t); }
 }
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

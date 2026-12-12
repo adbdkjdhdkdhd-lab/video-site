@@ -39,13 +39,16 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:syste
 <script>
 const $ = id => document.getElementById(id);
 let state = null, offset = 0, curId = null, curItem = null, yt = null, ytReady = false, vid = null, embedEl = null;
-let started = false, kind = null, token = 0, sayTimer = null;
+let started = false, kind = null, token = 0, sayTimer = null, lastErr = '';
 
 window.onYouTubeIframeAPIReady = () => { ytReady = true; sync(); };
 $('gate').onclick = () => { started = true; $('gate').style.display = 'none'; sync(); hb(); };
 // 網址加 ?auto=1 可略過「點擊開始」（搭配 Chrome 啟動參數 --autoplay-policy=no-user-gesture-required）
 if (/[?&]auto=1/.test(location.search)) { started = true; $('gate').style.display = 'none'; }
-function hb() { apiPost({ action: 'hb', started }).catch(() => {}); }
+function hb() {
+  const c = state ? state.control : {};
+  apiPost({ action: 'hb', started, cur: curId || '', want: c.current || '', blk: !!c.black, mut: !!c.mute, err: lastErr }).catch(() => {});
+}
 hb(); setInterval(hb, 5000);
 
 function muted() { const c = state.control; return !!(c.black || c.mute); }
@@ -66,8 +69,8 @@ function applyControl() {
 }
 function ended() { apiPost({ action: 'ended', id: curId }).catch(() => {}); }
 function showMsg(t) { stopAll(); $('idle').style.display = 'flex'; $('idle').style.textAlign = 'center'; $('idle').style.padding = '24px'; $('idleText').textContent = t; }
-function configErr() { showMsg('⚠ YouTube 播放器設定錯誤（153）。請用 https 網址（GitHub Pages）在瀏覽器開啟本頁，不要用本機檔案或 OBS 內建瀏覽器。'); }
-function failed() { showMsg('⚠ 這部影片無法嵌入播放，已自動略過'); apiPost({ action: 'fail', id: curId }).catch(() => {}); }
+function configErr() { lastErr = 'yt153'; showMsg('⚠ YouTube 播放器設定錯誤（153）。請用 https 網址（GitHub Pages）在瀏覽器開啟本頁，不要用本機檔案或 OBS 內建瀏覽器。'); }
+function failed() { lastErr = 'embed-fail'; showMsg('⚠ 這部影片無法嵌入播放，已自動略過'); apiPost({ action: 'fail', id: curId }).catch(() => {}); }
 
 function stopAll() {
   $('stage').innerHTML = ''; yt = null; vid = null; embedEl = null; kind = null; curItem = null;
@@ -149,7 +152,7 @@ function sync() {
   const item = state.queue.find(i => i.id === c.current);
   const newId = item ? item.id : null;
   if (newId !== curId) {
-    curId = newId; stopAll(); const my = ++token;
+    curId = newId; stopAll(); lastErr = ''; const my = ++token;
     $('idle').style.display = item ? 'none' : 'flex';
     $('idleText').textContent = '等待管理員播放影片…';
     if (!item) { $('say').style.display = 'none'; }

@@ -41,6 +41,7 @@
     <a href="player.html" target="_blank">開啟播放畫面</a>　｜　<a href="index.html" target="_blank">投稿頁</a></small></h1>
     <span style="flex:1"></span><button class="btn gray" id="bOut">登出</button></div>
 
+  <div id="verWarn" class="card" style="display:none;border-color:var(--bad);background:rgba(255,92,122,.12);margin-bottom:14px">⚠ <b>後端 Code.gs 還是舊版</b>：停止投稿、直播連結、設定、暱稱等新功能都不會生效。請把新的 Code.gs 整份重貼，再「部署 → 管理部署作業 → 編輯（鉛筆）→ 版本選<b>新版本</b> → 部署」。</div>
   <div class="grid">
     <div>
       <div class="card">
@@ -74,6 +75,7 @@
             <div><label>其他平台每部播放（分鐘）</label><input type="number" id="sOther" min="0" max="600" step="0.5"></div>
             <div><label>每人冷卻（分鐘）</label><input type="number" id="sCdIn" min="0" max="600" step="0.5"></div>
             <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sOne"> 每人同時只能 1 部</span></div>
+            <div><label>待播清單上限（部，1～200）</label><input type="number" id="sQueue" min="1" max="200" step="1"></div>
           </div>
           <div class="muted">FB/IG/B站/TikTok 無法偵測播完，所以用「其他平台每部播放」時間自動結束（0 = 要手動按停止）。</div>
           <button class="btn ok" id="bSave" style="margin-top:8px">💾 儲存設定</button>
@@ -112,14 +114,14 @@
 <script>
 const $ = id => document.getElementById(id);
 let pw = sessionStorage.getItem('adm') || '', state = null, timer = null, offset = 0;
-let lastSig = '', previewId = null, pvMuted = true, pvKey = '', ticking = false, filled = false;
+let mismatchSince = 0, lastSig = '', previewId = null, pvMuted = true, pvKey = '', ticking = false, filled = false;
 const nowS = () => Date.now() + offset;
 function setState(s) { state = s; offset = s.now - Date.now(); render(); if (!filled) fillSettings(); }
 
 function fillSettings() {
   if (!state || !state.settings) return;
   const S = state.settings;
-  $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending;
+  $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending; $('sQueue').value = S.maxQueue || 50;
   $('sMsg').value = S.closedMsg || ''; $('lUrl').value = (S.live && S.live.url) || ''; $('lTitle').value = (S.live && S.live.title) || '';
   filled = true;
 }
@@ -222,6 +224,7 @@ function renderPreview() {
 function render() {
   if (!state) return;
   const c = state.control, S = state.settings || {};
+  $('verWarn').style.display = (state.settings && state.ver >= 5) ? 'none' : 'block';
   $('bBlack').textContent = '⬛ 黑屏：' + (c.black ? '開' : '關'); $('bBlack').classList.toggle('on', c.black);
   $('bMute').textContent = '🔇 靜音：' + (c.mute ? '開' : '關'); $('bMute').classList.toggle('on', c.mute);
   $('bPvMute').textContent = (pvMuted ? '🔇' : '🔊') + ' 預覽靜音：' + (pvMuted ? '開' : '關');
@@ -230,7 +233,7 @@ function render() {
 
   const playing = !!c.current;
   const left = playing && c.limitMs > 0 ? c.limitMs - (nowS() - c.startedAt) : 0;
-  $('sQ').textContent = state.queue.length;
+  $('sQ').textContent = state.queue.length + (S.maxQueue ? ' / ' + S.maxQueue : '');
   $('sP').textContent = playing ? (c.limitMs > 0 ? mmss(left) : '不限時') : '--:--';
   $('sCd').textContent = S.cdMin > 0 ? S.cdMin + ' 分' : '不限';
   const bw = $('barWrap'), bi = $('barI');
@@ -239,7 +242,16 @@ function render() {
   else { bw.className = 'bar'; bi.style.width = '0%';
     $('status').innerHTML = '<span class="tag">✅ 可以播放</span>'; }
   const ps = playerState();
-  $('pl').innerHTML = ps === 2 ? '📺 播放頁：<b style="color:var(--ok)">已連線</b>'
+  let extra = '';
+  if (ps === 2) {
+    const h = state.player || {};
+    const mismatch = (h.want || '') !== (c.current || '') || !!h.blk !== !!c.black || !!h.mut !== !!c.mute;
+    if (mismatch) { if (!mismatchSince) mismatchSince = nowS(); } else mismatchSince = 0;
+    if (mismatchSince && nowS() - mismatchSince > 12000) extra = '<br>⚠ <b style="color:var(--bad)">播放頁沒有收到最新指令</b>（可能卡住或是舊版頁面）→ 在播放視窗按 Ctrl+F5 重新整理';
+    else if (c.current && h.cur !== c.current && nowS() - c.startedAt > 20000) extra = '<br>⚠ <b style="color:var(--warn)">播放頁還沒開始播這部</b>（載入中、正在唸暱稱，或被 YouTube 擋住）';
+    if (h.err) extra += '<br>播放頁回報：<b style="color:var(--bad)">' + esc(h.err === 'yt153' ? 'YouTube 錯誤 153（用 https 網址、不要用 OBS 內建瀏覽器）' : h.err === 'embed-fail' ? '這部影片無法嵌入播放' : h.err) + '</b>';
+  } else mismatchSince = 0;
+  $('pl').innerHTML = ps === 2 ? '📺 播放頁：<b style="color:var(--ok)">已連線</b>' + extra
     : ps === 1 ? '📺 播放頁：<b style="color:var(--warn)">已開啟，但還沒點「開始」</b>（到播放頁點一下畫面）'
     : '📺 播放頁：<b style="color:var(--bad)">未連線</b>（請另開 <a href="player.html" target="_blank">player.html</a> 並點一下畫面）';
 
@@ -279,10 +291,12 @@ $('bClear').onclick = () => { if (confirm('確定清空所有影片？')) act({ 
 $('bOpen').onclick = async () => {
   const open = !state.settings.open;
   const r = await act({ action: 'setSettings', open, closedMsg: $('sMsg').value });
-  if (r.ok) toast(open ? '✅ 已開放投稿' : '🚫 已停止投稿，觀眾會看到停止訊息');
+  if (!r.ok) return;
+  if (!r.state || !r.state.settings || r.state.settings.open !== open) toast('⚠ 沒有生效：後端是舊版，請重新部署新版 Code.gs');
+  else toast(open ? '✅ 已開放投稿' : '🚫 已停止投稿，觀眾會看到停止訊息（最多 10 秒內更新）');
 };
 $('bSave').onclick = async () => {
-  const r = await act({ action: 'setSettings', maxMin: $('sMax').value, otherMin: $('sOther').value, cdMin: $('sCdIn').value, onePending: $('sOne').checked, closedMsg: $('sMsg').value });
+  const r = await act({ action: 'setSettings', maxMin: $('sMax').value, otherMin: $('sOther').value, cdMin: $('sCdIn').value, onePending: $('sOne').checked, maxQueue: $('sQueue').value, closedMsg: $('sMsg').value });
   if (r.ok) { fillSettings(); toast('✅ 設定已儲存，立即生效'); }
 };
 $('bLive').onclick = async () => {
