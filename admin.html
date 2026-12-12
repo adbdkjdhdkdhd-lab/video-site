@@ -27,6 +27,13 @@
 .sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
 .sec h3{font-size:15px;margin-bottom:6px}
 .sw{display:flex;align-items:center;gap:8px;font-size:14px}
+
+.people-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--bd);animation:slideIn .35s both}
+.people-name{font-weight:700;min-width:90px;flex:1}
+.people-state{font-size:12px;color:var(--mut);min-width:95px}
+.people-row input{width:90px!important;padding:8px!important;font-size:13px!important}
+.people-actions{display:flex;align-items:center;gap:5px}
+.people-empty{padding:14px 0;color:var(--mut);font-size:13px}
 </style></head><body><div class="wrap">
 
 <div id="login" class="card" style="display:block">
@@ -106,6 +113,14 @@
         </div>
         <div id="list" style="margin-top:10px"></div>
       </div>
+      <div class="card people-card" style="margin-top:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <h3>👥 人員管理／個別冷卻</h3>
+          <button class="btn gray s" id="bUsersRefresh">重新整理</button>
+        </div>
+        <p class="muted">依投稿暱稱辨識；同一暱稱在一般／無痕視窗會共用冷卻。輸入 0 可解除管理員設定的個別冷卻。</p>
+        <div id="peopleList" class="people-list"><p class="muted">登入後載入人員資料…</p></div>
+      </div>
     </div>
   </div>
 </div>
@@ -170,7 +185,7 @@ async function login() {
   $('login').style.display = 'none'; $('panel').style.display = '';
   setState(r.state);
   timer = setInterval(async () => { try { setState(await apiGet()); } catch (e) {} }, 3000);
-  if (!ticking) { ticking = true; setInterval(render, 1000); }
+  if (!ticking) { ticking = true; setInterval(render, 1000); setInterval(refreshUsers, 15000); }\n  refreshUsers();
 }
 function logout() {
   clearInterval(timer); sessionStorage.removeItem('adm'); pw = ''; state = null; pvKey = ''; filled = false;
@@ -276,7 +291,41 @@ function render() {
       </div>
     </div>`).join('');
 }
-$('list').addEventListener('click', e => {
+
+let adminUsers = [];
+function renderUsers(users) {
+  if (users) adminUsers = users;
+  const box = $('peopleList');
+  if (!adminUsers.length) { box.innerHTML = '<div class="people-empty">目前尚無投稿紀錄。觀眾完成播放後，暱稱會出現在這裡。</div>'; return; }
+  box.innerHTML = adminUsers.map(u => `
+    <div class="people-row" data-user="${esc(u.key)}">
+      <div class="people-name">👤 ${esc(u.nick)}</div>
+      <div class="people-state">${u.wait > 0 ? '⏳ 冷卻中 ' + mmss(u.wait) : '✅ 可投稿'}</div>
+      <div class="people-actions">
+        <input type="number" min="0" max="10080" step="1" value="10" aria-label="設定冷卻分鐘" data-minutes="${esc(u.key)}">
+        <span class="muted">分鐘</span>
+        <button class="btn warn s" data-cool="${esc(u.key)}">設定</button>
+        <button class="btn gray s" data-clear-cool="${esc(u.key)}">解除</button>
+      </div>
+    </div>`).join('');
+}
+async function refreshUsers() {
+  if (!pw) return;
+  const r = await act({ action: 'getUsers' });
+  if (r && r.ok) renderUsers(r.users || []);
+}
+$('peopleList').addEventListener('click', async e => {
+  const b=e.target.closest('button'); if(!b) return;
+  const key=b.dataset.cool || b.dataset.clearCool;
+  if(!key) return;
+  const input=$('peopleList').querySelector('[data-minutes="' + key + '"]');
+  const minutes=b.dataset.clearCool ? 0 : Number(input.value);
+  if (!Number.isFinite(minutes) || minutes < 0 || minutes > 10080) { toast('請輸入 0～10080 分鐘'); return; }
+  const r=await act({action:'setUserCooldown',key,minutes});
+  if(r.ok) { renderUsers(r.users || []); toast(minutes ? '已設定個別冷卻 ' + minutes + ' 分鐘' : '已解除個別冷卻'); }
+});
+$('bUsersRefresh').onclick=refreshUsers;
+\n$('list').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.pv) { previewId = b.dataset.pv; render(); }
   if (b.dataset.play) act({ action: 'play', id: b.dataset.play });

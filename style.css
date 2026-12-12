@@ -78,3 +78,12 @@ input:focus{transform:translateY(-1px)}
 .chip.live{animation:tagPulse 2s ease-in-out infinite}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 補強互動細節：柔和背景光暈、焦點提示與卡片微動態 */
+html{scroll-behavior:smooth}
+button:focus-visible,a:focus-visible{outline:2px solid var(--pri2);outline-offset:3px}
+input:focus-visible{animation:inputFocus .28s ease-out}
+@keyframes inputFocus{from{box-shadow:0 0 0 0 rgba(0,210,255,0)}to{box-shadow:0 0 0 3px rgba(0,210,255,.18)}}
+.people-card{overflow:hidden}
+.people-row:last-child{border-bottom:0}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

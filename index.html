@@ -158,7 +158,7 @@ function paint() {
 async function refresh() {
   try { st = await apiGet(); offset = st.now - Date.now(); netErr = ''; }
   catch (e) { if (!st) netErr = '❌ 連不上後端：請管理員檢查 config.js 的網址，以及 Apps Script 部署權限是否為「所有人」'; }
-  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
+  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId(), nick: getNick() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
   paint();
 }
 refresh(); setInterval(refresh, 10000); setInterval(paint, 1000);
