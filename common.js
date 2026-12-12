@@ -2,10 +2,30 @@ const API = String((window.APP_CONFIG && window.APP_CONFIG.API_URL) || '').trim(
 
 function parseVideo(u) {
   u = (u || '').trim();
-  try { new URL(u); } catch (e) { return null; }
-  const m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
-  if (m) return { type: 'yt', id: m[1] };
-  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(u)) return { type: 'file', src: u };
+  let url;
+  try { url = new URL(u); } catch (e) { return null; }
+  if (!/^https?:$/.test(url.protocol)) return null;
+  const h = url.hostname.replace(/^(www|m|mobile|web)\./, '');
+  let m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
+  if (m) return { type: 'yt', id: m[1], label: 'YouTube' };
+  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(u)) return { type: 'file', src: u, label: '影片檔' };
+  if (/(^|\.)facebook\.com$/.test(h) || h === 'fb.watch')
+    return { type: 'embed', label: 'Facebook', src: 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(u) + '&show_text=false&autoplay=true&allowfullscreen=true' };
+  if (h === 'instagram.com') {
+    m = url.pathname.match(/\/(p|reel|reels|tv)\/([\w-]+)/);
+    if (m) return { type: 'embed', label: 'Instagram', src: 'https://www.instagram.com/' + (m[1] === 'reels' ? 'reel' : m[1]) + '/' + m[2] + '/embed/' };
+  }
+  if (h === 'bilibili.com') {
+    m = url.pathname.match(/\/video\/(BV\w+|av\d+)/i);
+    if (m) {
+      const q = /^BV/i.test(m[1]) ? 'bvid=' + m[1] : 'aid=' + m[1].slice(2);
+      return { type: 'embed', label: 'Bilibili', src: 'https://player.bilibili.com/player.html?' + q + '&autoplay=1&danmaku=0&high_quality=1' };
+    }
+  }
+  if (/(^|\.)tiktok\.com$/.test(h)) {
+    m = url.pathname.match(/\/video\/(\d+)/);
+    if (m) return { type: 'embed', label: 'TikTok', src: 'https://www.tiktok.com/embed/v2/' + m[1] };
+  }
   return null;
 }
 async function apiGet() {

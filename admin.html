@@ -9,23 +9,24 @@
 #login{max-width:380px;margin:12vh auto}
 #screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
 #screen iframe,#screen video{position:absolute;inset:0;width:100%;height:100%;border:0}
-#screen .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+#screen .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:12px}
 .chips{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:3}
 .chip{padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(0,0,0,.7);border:1px solid var(--bd)}
-.chip.bad{background:var(--bad);color:#fff;border:0}
-.chip.live{background:var(--ok);color:#032;border:0}
-.chip.pv{background:var(--warn);color:#311;border:0}
+.chip.bad{background:var(--bad);color:#fff;border:0}.chip.live{background:var(--ok);color:#032;border:0}.chip.pv{background:var(--warn);color:#311;border:0}
 .item{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px;border:1px solid transparent;margin-bottom:8px;background:rgba(0,0,0,.25);flex-wrap:wrap}
-.item.cur{border-color:var(--ok);background:rgba(46,229,157,.08)}
-.item.sel{border-color:var(--warn)}
-.th{width:120px;height:68px;border-radius:10px;object-fit:cover;background:#000;flex:none}
-.info{flex:1;min-width:140px;word-break:break-all}
-.info b{display:block;margin-bottom:2px}
+.item.cur{border-color:var(--ok);background:rgba(46,229,157,.08)}.item.sel{border-color:var(--warn)}
+.th{width:120px;height:68px;border-radius:10px;object-fit:cover;background:#000;flex:none;display:grid;place-items:center;color:var(--mut);font-size:12px}
+.info{flex:1;min-width:140px;word-break:break-all}.info b{display:block;margin-bottom:2px}
 .info a{font-size:12px;color:var(--pri2)}
+.say{margin:4px 0;padding:6px 10px;border-radius:10px;background:rgba(124,108,255,.15);font-size:13px;word-break:break-word}
 .btn.s{padding:7px 11px;font-size:13px}
-.stat{display:flex;gap:10px;margin:12px 0}
-.stat div{flex:1;text-align:center;padding:10px;border-radius:12px;background:rgba(0,0,0,.25)}
-.stat b{display:block;font-size:20px}
+.stat{display:flex;gap:10px;margin:12px 0}.stat div{flex:1;text-align:center;padding:10px;border-radius:12px;background:rgba(0,0,0,.25)}.stat b{display:block;font-size:20px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.fg label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
+.fg input[type=number]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:rgba(0,0,0,.35);color:var(--txt);font-size:15px}
+.sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
+.sec h3{font-size:15px;margin-bottom:6px}
+.sw{display:flex;align-items:center;gap:8px;font-size:14px}
 </style></head><body><div class="wrap">
 
 <div id="login" class="card" style="display:block">
@@ -44,7 +45,7 @@
     <div>
       <div class="card">
         <div id="screen"><div class="ph">選擇右側影片按「預覽」，或等待播放</div></div>
-        <div class="muted" style="margin-top:8px">這是管理員專用預覽，不會影響觀眾畫面。</div>
+        <div class="muted" style="margin-top:8px">這是管理員專用預覽，不會影響觀眾畫面。FB/IG/B站/TikTok 預覽無法靜音。</div>
         <div style="margin-top:8px">
           <button class="btn gray s" id="bFollow">📡 回到直播畫面</button>
           <button class="btn gray s" id="bPvMute">🔇 預覽靜音：開</button>
@@ -57,7 +58,34 @@
           <button class="btn" id="bMute">🔇 靜音：關</button>
           <button class="btn warn" id="bStop">⏹ 停止播放</button>
         </div>
-        <div class="muted">黑屏會同時強制靜音。</div>
+        <div class="muted">黑屏會同時強制靜音。FB/IG/B站/TikTok 無法遠端靜音，靜音或黑屏時會直接卸載播放器（解除後從頭重新載入）。</div>
+
+        <div class="sec">
+          <h3>🚪 投稿開關</h3>
+          <button class="btn" id="bOpen">投稿：開放中</button>
+          <div class="fg" style="grid-template-columns:1fr"><div><label>停止投稿時顯示給觀眾的訊息</label>
+            <input type="text" id="sMsg" maxlength="80" placeholder="目前已停止投稿，請稍後再來"></div></div>
+        </div>
+
+        <div class="sec">
+          <h3>⏱ 限制設定（隨時改，按儲存立即生效，0 = 不限）</h3>
+          <div id="setBox" class="fg">
+            <div><label>YouTube／mp4 單部上限（分鐘）</label><input type="number" id="sMax" min="0" max="600" step="0.5"></div>
+            <div><label>其他平台每部播放（分鐘）</label><input type="number" id="sOther" min="0" max="600" step="0.5"></div>
+            <div><label>每人冷卻（分鐘）</label><input type="number" id="sCdIn" min="0" max="600" step="0.5"></div>
+            <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sOne"> 每人同時只能 1 部</span></div>
+          </div>
+          <div class="muted">FB/IG/B站/TikTok 無法偵測播完，所以用「其他平台每部播放」時間自動結束（0 = 要手動按停止）。</div>
+          <button class="btn ok" id="bSave" style="margin-top:8px">💾 儲存設定</button>
+        </div>
+
+        <div class="sec">
+          <h3>🔴 直播連結（觀眾投稿頁會顯示「前往觀看」）</h3>
+          <div class="fg" style="grid-template-columns:1fr"><div><label>直播標題</label><input type="text" id="lTitle" maxlength="40" placeholder="例如：今晚 8 點直播中"></div>
+            <div><label>直播網址（YouTube / Facebook / TikTok / 任何網址皆可）</label><input type="text" id="lUrl" placeholder="https://..."></div></div>
+          <button class="btn ok" id="bLive">📡 發布直播連結</button>
+          <button class="btn gray" id="bLiveOff">關閉直播連結</button>
+        </div>
       </div>
     </div>
 
@@ -84,15 +112,22 @@
 <script>
 const $ = id => document.getElementById(id);
 let pw = sessionStorage.getItem('adm') || '', state = null, timer = null, offset = 0;
-let lastSig = '', previewId = null, pvMuted = true, pvKey = '', ticking = false;
+let lastSig = '', previewId = null, pvMuted = true, pvKey = '', ticking = false, filled = false;
 const nowS = () => Date.now() + offset;
-function setState(s) { state = s; offset = s.now - Date.now(); render(); }
+function setState(s) { state = s; offset = s.now - Date.now(); render(); if (!filled) fillSettings(); }
 
+function fillSettings() {
+  if (!state || !state.settings) return;
+  const S = state.settings;
+  $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending;
+  $('sMsg').value = S.closedMsg || ''; $('lUrl').value = (S.live && S.live.url) || ''; $('lTitle').value = (S.live && S.live.title) || '';
+  filled = true;
+}
 function playerState() {
   const h = state && state.player;
-  if (!h || !h.t) return 0;                       // 從沒連線
-  if (nowS() - h.t > 15000) return 0;             // 超過 15 秒沒回報
-  return h.started ? 2 : 1;                       // 1 = 已開啟但尚未點「開始」；2 = 正常
+  if (!h || !h.t) return 0;
+  if (nowS() - h.t > 15000) return 0;
+  return h.started ? 2 : 1;
 }
 async function act(body) {
   let r;
@@ -113,8 +148,7 @@ async function login() {
   const er = $('err'); er.textContent = '';
   const u = (API || '').trim();
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) {
-    er.textContent = '❌ 網站讀到的 config.js 網址是：' + (u ? (u.length > 60 ? u.slice(0, 30) + ' … ' + u.slice(-18) : u) : '(空的)') +
-      '　→ 結尾必須是 /exec。若你剛改過，請確認已按 Commit changes，等 1~2 分鐘後按 Ctrl+F5。';
+    er.textContent = '❌ 網站讀到的 config.js 網址是：' + (u ? (u.length > 60 ? u.slice(0, 30) + ' … ' + u.slice(-18) : u) : '(空的)') + '　→ 結尾必須是 /exec。若你剛改過，請確認已按 Commit changes，等 1~2 分鐘後按 Ctrl+F5。';
     return;
   }
   pw = pw.trim();
@@ -137,15 +171,16 @@ async function login() {
   if (!ticking) { ticking = true; setInterval(render, 1000); }
 }
 function logout() {
-  clearInterval(timer); sessionStorage.removeItem('adm'); pw = ''; state = null; pvKey = '';
+  clearInterval(timer); sessionStorage.removeItem('adm'); pw = ''; state = null; pvKey = ''; filled = false;
   $('screen').innerHTML = '<div class="ph">選擇右側影片按「預覽」，或等待播放</div>';
   $('panel').style.display = 'none'; $('login').style.display = 'block'; $('pw').value = '';
 }
 function thumb(it) {
   const p = parseVideo(it.url);
-  if (!p) return '<div class="th"></div>';
+  if (!p) return '<div class="th">?</div>';
   if (p.type === 'yt') return `<img class="th" src="${esc(thumbUrl(it.url))}" alt="">`;
-  return `<video class="th" src="${esc(p.src)}#t=0.5" preload="metadata" muted></video>`;
+  if (p.type === 'file') return `<video class="th" src="${esc(p.src)}#t=0.5" preload="metadata" muted></video>`;
+  return `<div class="th">${esc(p.label)}</div>`;
 }
 function renderPreview() {
   const c = state.control;
@@ -158,17 +193,21 @@ function renderPreview() {
     const it = state.queue.find(i => i.id === id), box = $('screen');
     if (!it) { box.innerHTML = '<div class="ph">選擇右側影片按「預覽」，或等待播放</div>'; }
     else {
-      const p = parseVideo(it.url), el = (p && p.type === 'yt') ? document.createElement('iframe') : document.createElement('video');
+      const p = parseVideo(it.url);
       const elapsed = live ? Math.max(0, Math.floor((nowS() - c.startedAt) / 1000)) : 0;
+      let el;
       if (p && p.type === 'yt') {
-        el.referrerPolicy = 'strict-origin-when-cross-origin';
+        el = document.createElement('iframe'); el.referrerPolicy = 'strict-origin-when-cross-origin';
         el.src = `https://www.youtube-nocookie.com/embed/${p.id}?autoplay=1&rel=0&playsinline=1&mute=${pvMuted ? 1 : 0}` + (elapsed ? `&start=${elapsed}` : '');
         el.allow = 'autoplay; encrypted-media; fullscreen'; el.allowFullscreen = true;
+      } else if (p && p.type === 'embed') {
+        el = document.createElement('iframe'); el.referrerPolicy = 'strict-origin-when-cross-origin';
+        el.src = p.src; el.allow = 'autoplay; encrypted-media; fullscreen'; el.allowFullscreen = true;
       } else if (p) {
-        el.src = p.src; el.autoplay = true; el.controls = true; el.muted = pvMuted; el.playsInline = true;
+        el = document.createElement('video'); el.src = p.src; el.autoplay = true; el.controls = true; el.muted = pvMuted; el.playsInline = true;
         if (elapsed) el.addEventListener('loadedmetadata', () => { try { el.currentTime = elapsed; } catch (e) {} });
       }
-      box.innerHTML = ''; box.appendChild(el);
+      box.innerHTML = ''; if (el) box.appendChild(el);
     }
   }
   const chips = [];
@@ -182,30 +221,32 @@ function renderPreview() {
 }
 function render() {
   if (!state) return;
-  const c = state.control;
+  const c = state.control, S = state.settings || {};
   $('bBlack').textContent = '⬛ 黑屏：' + (c.black ? '開' : '關'); $('bBlack').classList.toggle('on', c.black);
   $('bMute').textContent = '🔇 靜音：' + (c.mute ? '開' : '關'); $('bMute').classList.toggle('on', c.mute);
   $('bPvMute').textContent = (pvMuted ? '🔇' : '🔊') + ' 預覽靜音：' + (pvMuted ? '開' : '關');
+  $('bOpen').textContent = S.open ? '🚪 投稿：開放中（點擊 → 停止投稿）' : '🚫 投稿：已停止（點擊 → 重新開放）';
+  $('bOpen').className = 'btn ' + (S.open ? 'ok' : 'red');
 
   const playing = !!c.current;
-  const left = playing && state.maxPlayMs > 0 ? state.maxPlayMs - (nowS() - c.startedAt) : 0;
+  const left = playing && c.limitMs > 0 ? c.limitMs - (nowS() - c.startedAt) : 0;
   $('sQ').textContent = state.queue.length;
-  $('sP').textContent = playing ? (state.maxPlayMs > 0 ? mmss(left) : '不限時') : '--:--';
-  $('sCd').textContent = state.cooldownMs > 0 ? Math.round(state.cooldownMs / 60000) + ' 分' : '不限';
+  $('sP').textContent = playing ? (c.limitMs > 0 ? mmss(left) : '不限時') : '--:--';
+  $('sCd').textContent = S.cdMin > 0 ? S.cdMin + ' 分' : '不限';
   const bw = $('barWrap'), bi = $('barI');
-  if (playing) { bw.className = 'bar'; bi.style.width = state.maxPlayMs > 0 ? Math.min(100, (1 - left / state.maxPlayMs) * 100) + '%' : '0%';
-    $('status').innerHTML = '<span class="tag">● 播放中</span> <span class="muted">' + (state.maxPlayMs > 0 ? '時間到會自動停止' : '不限時，播完或按「停止播放」才會結束') + '</span>'; }
+  if (playing) { bw.className = 'bar'; bi.style.width = c.limitMs > 0 ? Math.min(100, (1 - left / c.limitMs) * 100) + '%' : '0%';
+    $('status').innerHTML = '<span class="tag">● 播放中</span> <span class="muted">' + (c.limitMs > 0 ? '時間到會自動停止' : '不限時，播完或按「停止播放」才會結束') + '</span>'; }
   else { bw.className = 'bar'; bi.style.width = '0%';
-    $('status').innerHTML = '<span class="tag">✅ 可以播放</span> <span class="muted">' + (state.maxPlayMs > 0 ? '單部最長 ' + Math.round(state.maxPlayMs / 60000) + ' 分鐘' : '目前不限時間、不限次數') + '</span>'; }
-
+    $('status').innerHTML = '<span class="tag">✅ 可以播放</span>'; }
   const ps = playerState();
   $('pl').innerHTML = ps === 2 ? '📺 播放頁：<b style="color:var(--ok)">已連線</b>'
     : ps === 1 ? '📺 播放頁：<b style="color:var(--warn)">已開啟，但還沒點「開始」</b>（到播放頁點一下畫面）'
     : '📺 播放頁：<b style="color:var(--bad)">未連線</b>（請另開 <a href="player.html" target="_blank">player.html</a> 並點一下畫面）';
+
   const canPlay = !playing, shown = renderPreview();
   const list = $('list');
-  const sig = JSON.stringify([state.queue.map(i => i.id + '|' + i.title), c.current, canPlay, shown]);
-  if (sig === lastSig) return;   // 清單沒變就不重畫，避免按鈕被重建而吃掉點擊
+  const sig = JSON.stringify([state.queue.map(i => i.id + '|' + i.title + '|' + i.nick + '|' + i.say), c.current, canPlay, shown]);
+  if (sig === lastSig) return;
   lastSig = sig;
   if (!state.queue.length) { list.innerHTML = '<p class="muted">目前沒有待播影片，等觀眾投稿…</p>'; return; }
   list.innerHTML = state.queue.map(it => `
@@ -213,6 +254,7 @@ function render() {
       ${thumb(it)}
       <div class="info">
         ${c.current === it.id ? '<span class="tag">播放中</span> ' : ''}<b>${esc(it.title || '(無標題)')}</b>
+        ${(it.nick || it.say) ? `<div class="say">👤 <b style="display:inline">${esc(it.nick || '匿名')}</b>：${esc(it.say)}</div>` : ''}
         <a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.url)}</a>
       </div>
       <div>
@@ -234,6 +276,25 @@ $('bBlack').onclick = () => act({ action: 'setControl', black: !state.control.bl
 $('bMute').onclick = () => act({ action: 'setControl', mute: !state.control.mute });
 $('bStop').onclick = () => { if (confirm('停止目前影片？')) act({ action: 'stop' }); };
 $('bClear').onclick = () => { if (confirm('確定清空所有影片？')) act({ action: 'clear' }); };
+$('bOpen').onclick = async () => {
+  const open = !state.settings.open;
+  const r = await act({ action: 'setSettings', open, closedMsg: $('sMsg').value });
+  if (r.ok) toast(open ? '✅ 已開放投稿' : '🚫 已停止投稿，觀眾會看到停止訊息');
+};
+$('bSave').onclick = async () => {
+  const r = await act({ action: 'setSettings', maxMin: $('sMax').value, otherMin: $('sOther').value, cdMin: $('sCdIn').value, onePending: $('sOne').checked, closedMsg: $('sMsg').value });
+  if (r.ok) { fillSettings(); toast('✅ 設定已儲存，立即生效'); }
+};
+$('bLive').onclick = async () => {
+  const u = $('lUrl').value.trim();
+  if (!/^https?:\/\//i.test(u)) { toast('請貼上 http(s):// 開頭的直播網址'); return; }
+  const r = await act({ action: 'setSettings', liveUrl: u, liveTitle: $('lTitle').value });
+  if (r.ok) toast('📡 直播連結已發布，投稿頁已顯示');
+};
+$('bLiveOff').onclick = async () => {
+  const r = await act({ action: 'setSettings', liveUrl: '', liveTitle: '' });
+  if (r.ok) { $('lUrl').value = ''; $('lTitle').value = ''; toast('已關閉直播連結'); }
+};
 $('bOut').onclick = logout;
 $('loginBtn').onclick = () => { pw = $('pw').value; login(); };
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });

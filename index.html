@@ -3,80 +3,150 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>投稿影片</title><link rel="stylesheet" href="style.css">
 <style>
-.box{max-width:620px;margin:auto}
+.box{max-width:640px;margin:auto}
 #live{display:flex;gap:12px;align-items:center}
 #live .dot{width:12px;height:12px;border-radius:50%;background:var(--mut);flex:none}
 #live .dot.on{background:var(--ok);box-shadow:0 0 0 6px rgba(46,229,157,.2)}
-#live .dot.cd{background:var(--warn);box-shadow:0 0 0 6px rgba(255,176,32,.2)}
 #pv{display:none;margin-top:14px;gap:12px;align-items:center}
 #pv img{width:140px;height:79px;object-fit:cover;border-radius:10px;background:#000}
 #msg{margin-top:12px;min-height:22px}
 .okc{color:var(--ok)}.errc{color:var(--bad)}
 ul.rules{margin:10px 0 0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.8}
+label{display:block;margin:12px 0 6px;font-size:13px;color:var(--mut)}
+#closed{display:none;text-align:center;padding:28px;font-size:20px;border-color:var(--bad);background:rgba(255,92,122,.1)}
+#liveCard{display:none;margin-bottom:14px;border-color:rgba(255,92,122,.6);background:rgba(255,92,122,.1)}
+#liveCard .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#liveFrame{display:none;margin-top:12px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+#liveFrame iframe{width:100%;height:100%;border:0}
+.pill{background:var(--bad);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800;animation:b 1.4s infinite}
+@keyframes b{50%{opacity:.55}}
 </style></head><body><div class="wrap box">
 <div class="brand"><div class="logo">🎬</div><h1>影片投稿<small>貼上連結，等管理員審核後播放</small></h1></div>
+
+<div class="card" id="liveCard">
+  <div class="row"><span class="pill">● 直播中</span><b id="liveName" style="flex:1"></b>
+    <a class="btn" id="liveGo" target="_blank" rel="noopener noreferrer" style="text-decoration:none">前往觀看 ▶</a>
+    <button class="btn gray" id="liveInline" style="display:none">在此頁觀看</button></div>
+  <div id="liveFrame"></div>
+</div>
 
 <div class="card" id="live" style="margin-bottom:14px">
   <span class="dot" id="dot"></span>
   <div><b id="liveT">連線中…</b><div class="muted" id="liveS"></div><div id="meS" style="margin-top:4px;font-size:13px"></div></div>
 </div>
 
-<div class="card">
-  <input type="url" id="url" placeholder="貼上 YouTube 或 .mp4 連結" autocomplete="off">
-  <div id="pv"><img id="pvImg" alt=""><div><b id="pvT"></b><div class="muted">預覽</div></div></div>
+<div class="card" id="closed">🚫 <b id="closedT">目前已停止投稿</b></div>
+
+<div class="card" id="form">
+  <div id="nickRow">
+    <label>你的暱稱（只需要輸入一次）</label>
+    <input type="text" id="nick" maxlength="10" placeholder="例如：小明" autocomplete="nickname">
+  </div>
+  <div id="nickShow" style="display:none">👤 暱稱：<b id="nickName"></b>　<a href="#" id="nickEdit">修改</a></div>
+  <label>這部影片想說什麼？（會在直播中唸出來並顯示）</label>
+  <input type="text" id="say" maxlength="50" placeholder="最多 50 字">
+  <label>影片連結</label>
+  <input type="url" id="url" placeholder="YouTube / Facebook / Instagram / Bilibili / TikTok / .mp4" autocomplete="off">
+  <div id="pv"><img id="pvImg" alt=""><div><b id="pvT"></b><div class="muted" id="pvP">預覽</div></div></div>
   <button class="btn" id="go" style="margin-top:14px">🚀 送出投稿</button>
   <div id="msg"></div>
   <ul class="rules">
-    <li>YouTube 影片必須「允許嵌入」，否則無法播放</li>
-    <li>支援 YouTube（含 Shorts、直播）、mp4 / webm 直連</li>
     <li id="rule"></li>
-    <li>禁止政治、色情、暴力等不當內容，管理員可隨時黑屏或靜音</li>
+    <li>支援 YouTube、Facebook、Instagram、Bilibili、TikTok（需為公開影片、完整網址，短網址如 vm.tiktok.com、b23.tv 不支援）、mp4/webm</li>
+    <li>YouTube 影片必須「允許嵌入」，否則無法播放</li>
+    <li>禁止政治、色情、暴力等不當內容，管理員可隨時黑屏、靜音或刪除</li>
   </ul>
 </div>
 </div>
 <script src="config.js"></script><script src="common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let offset = 0, st = null;
+let offset = 0, st = null, me = { wait: 0, pending: false, at: 0 };
+
+// ---- 暱稱（存在這個瀏覽器，只需輸入一次）----
+function getNick() { try { return localStorage.getItem('nick') || ''; } catch (e) { return ''; } }
+function setNick(n) { try { localStorage.setItem('nick', n); } catch (e) {} }
+function showNick() {
+  const n = getNick();
+  $('nickRow').style.display = n ? 'none' : 'block';
+  $('nickShow').style.display = n ? 'block' : 'none';
+  $('nickName').textContent = n;
+}
+$('nickEdit').onclick = e => { e.preventDefault(); $('nick').value = getNick(); try { localStorage.removeItem('nick'); } catch (x) {} showNick(); $('nick').focus(); };
+showNick();
+
 $('url').addEventListener('input', () => {
   const u = $('url').value.trim(), p = parseVideo(u);
   if (!p) { $('pv').style.display = 'none'; return; }
-  $('pv').style.display = 'flex'; $('pvImg').src = thumbUrl(u) || ''; $('pvT').textContent = p.type === 'yt' ? 'YouTube 影片' : '影片檔案';
+  $('pv').style.display = 'flex'; $('pvImg').src = thumbUrl(u) || '';
+  $('pvImg').style.visibility = thumbUrl(u) ? 'visible' : 'hidden';
+  $('pvT').textContent = p.label + ' 影片'; $('pvP').textContent = '已辨識';
   if (p.type === 'yt') fetchTitle(u).then(t => { if (t && $('url').value.trim() === u) $('pvT').textContent = t; });
 });
+
 $('go').onclick = async () => {
-  const url = $('url').value.trim(), msg = $('msg');
-  msg.className = '';
-  if (!parseVideo(url)) { msg.className = 'errc'; msg.textContent = '不支援這個連結，請貼 YouTube 或 mp4 連結'; return; }
-  if (url.length > 250) { msg.className = 'errc'; msg.textContent = '連結太長'; return; }
-  $('go').disabled = true; msg.textContent = '檢查影片中…';
+  const url = $('url').value.trim(), msg = $('msg'), say = $('say').value.trim();
+  let nick = getNick() || $('nick').value.trim();
+  msg.className = 'errc';
+  if (!nick) { msg.textContent = '請先輸入暱稱'; return; }
+  if (!say) { msg.textContent = '請寫下這部影片想說什麼'; return; }
+  if (!parseVideo(url)) { msg.textContent = '不支援這個連結：請貼 YouTube / Facebook / Instagram / Bilibili / TikTok 的完整網址，或 mp4 連結'; return; }
+  if (url.length > 250) { msg.textContent = '連結太長'; return; }
+  $('go').disabled = true; msg.className = ''; msg.textContent = '檢查影片中…';
   if (!(await embeddable(url))) { msg.className = 'errc'; msg.textContent = '這部影片不允許嵌入播放（影片擁有者關閉了），請換一部'; $('go').disabled = false; return; }
   msg.textContent = '送出中…';
   try {
     const title = await fetchTitle(url);
-    const r = await apiPost({ action: 'add', url, title, by: getClientId() });
-    if (r.ok) { msg.className = 'okc'; msg.textContent = '✅ 已送出，等待管理員播放'; $('url').value = ''; $('pv').style.display = 'none'; refresh(); }
-    else { msg.className = 'errc'; msg.textContent = r.error === 'cooldown' ? '你還在冷卻中，' + mmss(r.wait) + ' 後才能再投稿' : r.error === 'pending' ? '你已經有一部影片在排隊或播放中' : r.error === 'full' ? '待播清單已滿，請稍後再試' : r.error === 'dup' ? '這部已經在清單中' : '送出失敗'; }
+    const r = await apiPost({ action: 'add', url, title, nick, say, by: getClientId() });
+    if (r.ok) { setNick(nick); showNick(); msg.className = 'okc'; msg.textContent = '✅ 已送出，等待管理員播放'; $('url').value = ''; $('say').value = ''; $('pv').style.display = 'none'; refresh(); }
+    else {
+      msg.className = 'errc';
+      msg.textContent = r.error === 'closed' ? '目前已停止投稿' : r.error === 'cooldown' ? '你還在冷卻中，' + mmss(r.wait) + ' 後才能再投稿' :
+        r.error === 'pending' ? '你已經有一部影片在排隊或播放中' : r.error === 'full' ? '待播清單已滿，請稍後再試' :
+        r.error === 'dup' ? '這部已經在清單中' : r.error === 'needinfo' ? '請填寫暱稱和想說的話' : '送出失敗';
+      if (r.error === 'closed') refresh();
+    }
   } catch (e) { msg.className = 'errc'; msg.textContent = '連線失敗，請稍後再試'; }
   $('go').disabled = false;
 };
 $('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
 
-let me = { wait: 0, pending: false, at: 0 };
+// ---- 直播卡 ----
+let liveShown = '';
+$('liveInline').onclick = () => {
+  const L = st.settings.live, p = parseVideo(L.url), box = $('liveFrame');
+  if (box.style.display === 'block') { box.style.display = 'none'; box.innerHTML = ''; $('liveInline').textContent = '在此頁觀看'; return; }
+  const src = p.type === 'yt' ? 'https://www.youtube-nocookie.com/embed/' + p.id + '?autoplay=1&rel=0' : p.src;
+  box.innerHTML = '<iframe referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen" allowfullscreen src="' + esc(src) + '"></iframe>';
+  box.style.display = 'block'; $('liveInline').textContent = '收起';
+};
+
 function paint() {
   if (!st) return;
-  const c = st.control, now = Date.now() + offset;
+  const S = st.settings, c = st.control, now = Date.now() + offset;
+  // 直播
+  const L = S.live;
+  if (L && L.url) {
+    $('liveCard').style.display = 'block'; $('liveName').textContent = L.title || '直播進行中'; $('liveGo').href = L.url;
+    const p = parseVideo(L.url); $('liveInline').style.display = p && p.type !== 'file' ? '' : 'none';
+    if (liveShown !== L.url) { liveShown = L.url; $('liveFrame').style.display = 'none'; $('liveFrame').innerHTML = ''; $('liveInline').textContent = '在此頁觀看'; }
+  } else { $('liveCard').style.display = 'none'; liveShown = ''; $('liveFrame').innerHTML = ''; }
+  // 是否開放投稿
+  $('closed').style.display = S.open ? 'none' : 'block'; $('closedT').textContent = S.closedMsg || '目前已停止投稿';
+  $('form').style.display = S.open ? '' : 'none';
+  // 播放狀態
   const cur = st.queue.find(i => i.id === c.current);
   const dot = $('dot'); dot.className = 'dot';
-  if (cur) { dot.classList.add('on'); $('liveT').textContent = '正在播放：' + (cur.title || '影片'); $('liveS').textContent = (st.maxPlayMs > 0 ? '剩餘約 ' + mmss(st.maxPlayMs - (now - c.startedAt)) + '　｜　' : '') + '待播 ' + st.queue.length + ' 部'; }
+  if (cur) { dot.classList.add('on'); $('liveT').textContent = '正在播放：' + (cur.title || '影片'); $('liveS').textContent = (c.limitMs > 0 ? '剩餘約 ' + mmss(c.limitMs - (now - c.startedAt)) + '　｜　' : '') + '待播 ' + st.queue.length + ' 部'; }
   else { $('liveT').textContent = '目前沒有播放'; $('liveS').textContent = '待播 ' + st.queue.length + ' 部'; }
-  const r1 = st.maxPlayMs > 0 ? '單部最長播放 ' + Math.round(st.maxPlayMs / 60000) + ' 分鐘' : '播放時間不限';
-  const r2 = st.cooldownMs > 0 ? '；<b>每人每 ' + Math.round(st.cooldownMs / 60000) + ' 分鐘只能播一次</b>' : '；投稿次數不限';
-  $('rule').innerHTML = r1 + r2;
+  const r1 = S.maxMin > 0 ? 'YouTube／mp4 單部最長 ' + S.maxMin + ' 分鐘' : '播放時間不限';
+  const r2 = S.cdMin > 0 ? '；<b>每人每 ' + S.cdMin + ' 分鐘只能播一次</b>' : '；投稿次數不限';
+  const r3 = S.otherMin > 0 ? '；其他平台每部播放 ' + S.otherMin + ' 分鐘' : '';
+  $('rule').innerHTML = r1 + r2 + r3;
   const w = me.wait - (Date.now() - me.at), m = $('meS'), btn = $('go');
   if (w > 0) { m.innerHTML = '⏳ 你的冷卻中：<b>' + mmss(w) + '</b> 後可再投稿'; m.style.color = 'var(--warn)'; btn.disabled = true; }
   else if (me.pending) { m.textContent = '🎞 你的影片正在排隊或播放中'; m.style.color = 'var(--ok)'; btn.disabled = true; }
-  else { m.textContent = '✅ 你現在可以投稿'; m.style.color = 'var(--ok)'; btn.disabled = false; }
+  else { m.textContent = S.open ? '✅ 你現在可以投稿' : ''; m.style.color = 'var(--ok)'; btn.disabled = false; }
 }
 async function refresh() {
   try {

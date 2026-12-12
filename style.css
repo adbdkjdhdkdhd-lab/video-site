@@ -27,3 +27,54 @@ input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(124,108,255,.25)}
 .bar.cd>i{background:linear-gradient(90deg,var(--warn),#ff7a45)}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(30px);opacity:0;background:#1c1f3a;border:1px solid var(--bd);padding:12px 20px;border-radius:12px;transition:.25s;z-index:99;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ================= 動畫與視覺強化 ================= */
+body{position:relative;overflow-x:hidden}
+body::before,body::after{content:"";position:fixed;z-index:-1;width:46vmax;height:46vmax;border-radius:50%;filter:blur(90px);opacity:.33;pointer-events:none;animation:drift 24s ease-in-out infinite alternate}
+body::before{background:#7c6cff;top:-18vmax;left:-12vmax}
+body::after{background:#00d2ff;bottom:-20vmax;right:-14vmax;animation-delay:-12s;animation-duration:30s}
+@keyframes drift{to{transform:translate(9vmax,6vmax) scale(1.18)}}
+
+.brand h1,.brand h2{background:linear-gradient(90deg,#fff,#b6acff,#00d2ff,#fff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:titleShine 7s linear infinite}
+.brand small{-webkit-text-fill-color:var(--mut)}
+@keyframes titleShine{to{background-position:-300% 0}}
+.brand .logo{animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-5px) rotate(-4deg)}}
+
+.card{animation:rise .65s cubic-bezier(.2,.8,.2,1) both;transition:border-color .25s,box-shadow .25s,transform .25s}
+.card:hover{border-color:rgba(124,108,255,.5);box-shadow:0 14px 50px rgba(124,108,255,.18)}
+.wrap>.card:nth-child(2),.grid>div:nth-child(2) .card{animation-delay:.08s}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+
+.btn{position:relative;overflow:hidden}
+.btn:not(:disabled)::after{content:"";position:absolute;top:0;left:-70%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.38),transparent);transform:skewX(-20deg);transition:left .7s}
+.btn:not(:disabled):hover::after{left:140%}
+.btn:not(:disabled):active{transform:scale(.96)}
+.btn.on{animation:onGlow 1.6s ease-in-out infinite}
+@keyframes onGlow{50%{box-shadow:0 0 0 6px rgba(255,176,32,.25)}}
+
+.tag{animation:tagPulse 2s ease-in-out infinite}
+@keyframes tagPulse{0%,100%{box-shadow:0 0 0 0 rgba(46,229,157,.55)}50%{box-shadow:0 0 0 7px rgba(46,229,157,0)}}
+.tag.cd{animation:none}
+
+.item{animation:slideIn .5s cubic-bezier(.2,.8,.2,1) both;transition:transform .2s,background .2s}
+.item:hover{transform:translateX(4px);background:rgba(255,255,255,.07)}
+.item:nth-child(2){animation-delay:.05s}.item:nth-child(3){animation-delay:.1s}.item:nth-child(4){animation-delay:.15s}.item:nth-child(5){animation-delay:.2s}
+.item.cur{animation:slideIn .5s both,curGlow 2.4s ease-in-out infinite}
+@keyframes slideIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@keyframes curGlow{50%{box-shadow:0 0 22px rgba(46,229,157,.35)}}
+.th{transition:transform .25s}.item:hover .th{transform:scale(1.06)}
+
+.bar>i{position:relative;overflow:hidden}
+.bar>i::after{content:"";position:absolute;top:0;bottom:0;left:-24px;right:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 8px,transparent 8px 16px);animation:stripes 1s linear infinite}
+@keyframes stripes{to{transform:translateX(22.63px)}}
+
+#live .dot.on{animation:dotPing 1.6s ease-out infinite}
+@keyframes dotPing{0%{box-shadow:0 0 0 0 rgba(46,229,157,.6)}100%{box-shadow:0 0 0 12px rgba(46,229,157,0)}}
+#toast{transition:.35s cubic-bezier(.2,1.4,.4,1)}
+input[type=text],input[type=password],input[type=url],input[type=number]{transition:border-color .2s,box-shadow .2s,transform .2s}
+input:focus{transform:translateY(-1px)}
+.stat div{transition:transform .2s,background .2s}.stat div:hover{transform:translateY(-3px);background:rgba(124,108,255,.18)}
+.chip.live{animation:tagPulse 2s ease-in-out infinite}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
