@@ -1,402 +1,167 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head>
-<meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<title>管理員</title><link rel="stylesheet" href="style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>投稿影片</title><link rel="stylesheet" href="style.css">
 <style>
-.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
-@media(max-width:900px){.grid{grid-template-columns:1fr}}
-#login{max-width:380px;margin:12vh auto}
-#screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
-#screen iframe,#screen video{position:absolute;inset:0;width:100%;height:100%;border:0}
-#screen .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:12px}
-.chips{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:3}
-.chip{padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(0,0,0,.7);border:1px solid var(--bd)}
-.chip.bad{background:var(--bad);color:#fff;border:0}.chip.live{background:var(--ok);color:#032;border:0}.chip.pv{background:var(--warn);color:#311;border:0}
-.item{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px;border:1px solid transparent;margin-bottom:8px;background:rgba(0,0,0,.25);flex-wrap:wrap}
-.item.cur{border-color:var(--ok);background:rgba(46,229,157,.08)}.item.sel{border-color:var(--warn)}
-.th{width:120px;height:68px;border-radius:10px;object-fit:cover;background:#000;flex:none;display:grid;place-items:center;color:var(--mut);font-size:12px}
-.info{flex:1;min-width:140px;word-break:break-all}.info b{display:block;margin-bottom:2px}
-.info a{font-size:12px;color:var(--pri2)}
-.say{margin:4px 0;padding:6px 10px;border-radius:10px;background:rgba(124,108,255,.15);font-size:13px;word-break:break-word}
-.btn.s{padding:7px 11px;font-size:13px}
-.stat{display:flex;gap:10px;margin:12px 0}.stat div{flex:1;text-align:center;padding:10px;border-radius:12px;background:rgba(0,0,0,.25)}.stat b{display:block;font-size:20px}
-.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
-.fg label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
-.fg input[type=number]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:rgba(0,0,0,.35);color:var(--txt);font-size:15px}
-.sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
-.sec h3{font-size:15px;margin-bottom:6px}
-.sw{display:flex;align-items:center;gap:8px;font-size:14px}
-.person{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid transparent;margin-bottom:8px;animation:slideIn .4s cubic-bezier(.2,.8,.2,1) both;transition:border-color .2s,background .2s}
-.person:hover{background:rgba(255,255,255,.06)}
-.person.cdon{border-color:var(--warn);background:rgba(255,176,32,.08)}
-.person .nm{flex:1;min-width:110px;font-weight:700;word-break:break-all}
-.person .nm small{display:block;font-weight:400;color:var(--mut);font-size:12px}
-.person input[type=number]{width:76px;padding:7px 8px;border-radius:9px;border:1px solid var(--bd);background:rgba(0,0,0,.35);color:var(--txt);font-size:14px}
-.tag.cdp{background:var(--warn);color:#311;animation:none}
-.tag.que{background:var(--pri);color:#fff;animation:none}
-</style></head><body><div class="wrap">
+.box{max-width:640px;margin:auto}
+#live{display:flex;gap:12px;align-items:center}
+#live .dot{width:12px;height:12px;border-radius:50%;background:var(--mut);flex:none}
+#live .dot.on{background:var(--ok);box-shadow:0 0 0 6px rgba(46,229,157,.2)}
+#pv{display:none;margin-top:14px;gap:12px;align-items:center}
+#pv img{width:140px;height:79px;object-fit:cover;border-radius:10px;background:#000}
+#msg{margin-top:12px;min-height:22px}
+.okc{color:var(--ok)}.errc{color:var(--bad)}
+ul.rules{margin:10px 0 0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.8}
+label{display:block;margin:12px 0 6px;font-size:13px;color:var(--mut)}
+#closed{display:none;text-align:center;padding:28px;font-size:20px;border-color:var(--bad);background:rgba(255,92,122,.1)}
+#liveCard{display:none;margin-bottom:14px;border-color:rgba(255,92,122,.6);background:rgba(255,92,122,.1)}
+#liveCard .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#liveFrame{display:none;margin-top:12px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+#liveFrame iframe{width:100%;height:100%;border:0}
+.pill{background:var(--bad);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800;animation:b 1.4s infinite}
+@keyframes b{50%{opacity:.55}}
+</style></head><body><div class="wrap box">
+<div class="brand"><div class="logo">🎬</div><h1>影片投稿<small>貼上連結，等管理員審核後播放</small></h1></div>
 
-<div id="login" class="card" style="display:block">
-  <div class="brand"><div class="logo">🛡️</div><h2>管理員登入<small>輸入密碼進入控制台</small></h2></div>
-  <input type="password" id="pw" placeholder="輸入密碼" autocomplete="current-password">
-  <button class="btn" id="loginBtn" style="margin-top:12px">登入</button>
-  <div id="err" style="color:var(--bad);margin-top:8px"></div>
+<div class="card" id="liveCard">
+  <div class="row"><span class="pill">● 直播中</span><b id="liveName" style="flex:1"></b>
+    <a class="btn" id="liveGo" target="_blank" rel="noopener noreferrer" style="text-decoration:none">前往觀看 ▶</a>
+    <button class="btn gray" id="liveInline" style="display:none">在此頁觀看</button></div>
+  <div id="liveFrame"></div>
 </div>
 
-<div id="panel" style="display:none">
-  <div class="brand"><div class="logo">🛡️</div><h1>管理員控制台<small>
-    <a href="player.html" target="_blank">開啟播放畫面</a>　｜　<a href="index.html" target="_blank">投稿頁</a></small></h1>
-    <span style="flex:1"></span><button class="btn gray" id="bOut">登出</button></div>
+<div class="card" id="live" style="margin-bottom:14px">
+  <span class="dot" id="dot"></span>
+  <div><b id="liveT">連線中…</b><div class="muted" id="liveS"></div><div id="meS" style="margin-top:4px;font-size:13px"></div></div>
+</div>
 
-  <div id="verWarn" class="card" style="display:none;border-color:var(--bad);background:rgba(255,92,122,.12);margin-bottom:14px">⚠ <b>後端 Code.gs 還是舊版</b>：停止投稿、直播連結、設定、暱稱等新功能都不會生效。請把新的 Code.gs 整份重貼，再「部署 → 管理部署作業 → 編輯（鉛筆）→ 版本選<b>新版本</b> → 部署」。</div>
-  <div class="grid">
-    <div>
-      <div class="card">
-        <div id="screen"><div class="ph">選擇右側影片按「預覽」，或等待播放</div></div>
-        <div class="muted" style="margin-top:8px">這是管理員專用預覽，不會影響觀眾畫面。FB/IG/B站/TikTok 預覽無法靜音。</div>
-        <div style="margin-top:8px">
-          <button class="btn gray s" id="bFollow">📡 回到直播畫面</button>
-          <button class="btn gray s" id="bPvMute">🔇 預覽靜音：開</button>
-        </div>
-      </div>
-      <div class="card" style="margin-top:16px">
-        <h3>觀眾端控制</h3>
-        <div style="margin-top:8px">
-          <button class="btn" id="bBlack">⬛ 黑屏：關</button>
-          <button class="btn" id="bMute">🔇 靜音：關</button>
-          <button class="btn warn" id="bStop">⏹ 停止播放</button>
-        </div>
-        <div class="muted">黑屏會同時強制靜音。FB/IG/B站/TikTok 無法遠端靜音，靜音或黑屏時會直接卸載播放器（解除後從頭重新載入）。</div>
+<div class="card" id="closed">🚫 <b id="closedT">目前已停止投稿</b></div>
 
-        <div class="sec">
-          <h3>🚪 投稿開關</h3>
-          <button class="btn" id="bOpen">投稿：開放中</button>
-          <div class="fg" style="grid-template-columns:1fr"><div><label>停止投稿時顯示給觀眾的訊息</label>
-            <input type="text" id="sMsg" maxlength="80" placeholder="目前已停止投稿，請稍後再來"></div></div>
-        </div>
-
-        <div class="sec">
-          <h3>⏱ 限制設定（隨時改，按儲存立即生效，0 = 不限）</h3>
-          <div id="setBox" class="fg">
-            <div><label>YouTube／mp4 單部上限（分鐘）</label><input type="number" id="sMax" min="0" max="600" step="0.5"></div>
-            <div><label>其他平台每部播放（分鐘）</label><input type="number" id="sOther" min="0" max="600" step="0.5"></div>
-            <div><label>每人冷卻（分鐘）</label><input type="number" id="sCdIn" min="0" max="600" step="0.5"></div>
-            <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sOne"> 每人同時只能 1 部</span></div>
-            <div><label>待播清單上限（部，1～200）</label><input type="number" id="sQueue" min="1" max="200" step="1"></div>
-            <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sStrict"> 同裝置特徵視為同一人（防無痕）</span></div>
-          </div>
-          <div class="muted">FB/IG/B站/TikTok 無法偵測播完，所以用「其他平台每部播放」時間自動結束（0 = 要手動按停止）。</div>
-          <button class="btn ok" id="bSave" style="margin-top:8px">💾 儲存設定</button>
-        </div>
-
-        <div class="sec">
-          <h3>🔴 直播連結（觀眾投稿頁會顯示「前往觀看」）</h3>
-          <div class="fg" style="grid-template-columns:1fr"><div><label>直播標題</label><input type="text" id="lTitle" maxlength="40" placeholder="例如：今晚 8 點直播中"></div>
-            <div><label>直播網址（YouTube / Facebook / TikTok / 任何網址皆可）</label><input type="text" id="lUrl" placeholder="https://..."></div></div>
-          <button class="btn ok" id="bLive">📡 發布直播連結</button>
-          <button class="btn gray" id="bLiveOff">關閉直播連結</button>
-        </div>
-      </div>
-    </div>
-
-    <div>
-      <div class="card">
-        <div id="status"></div>
-        <div id="pl" style="margin-top:8px;font-size:13px"></div>
-        <div class="bar" id="barWrap"><i id="barI"></i></div>
-        <div class="stat">
-          <div><b id="sQ">0</b><span class="muted">待播</span></div>
-          <div><b id="sP">--:--</b><span class="muted">剩餘播放</span></div>
-          <div><b id="sCd">-</b><span class="muted">每人冷卻</span></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <h3>待播清單</h3><button class="btn red s" id="bClear">清空</button>
-        </div>
-        <div id="list" style="margin-top:10px"></div>
-      </div>
-      <div class="card" style="margin-top:16px" id="peopleCard">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <h3>👥 人員管理</h3><button class="btn gray s" id="bPeople">重新整理</button>
-        </div>
-        <div class="muted" style="margin:6px 0 10px">投稿過的暱稱都會出現在這裡。輸入分鐘按「給冷卻」，該暱稱與同一裝置在時間內都不能投稿（換無痕、換暱稱也一樣）；按「解除」可立刻清除。</div>
-        <div id="people"><p class="muted">載入中…</p></div>
-      </div>
-    </div>
+<div class="card" id="form">
+  <div id="nickRow">
+    <label>你的暱稱（只需要輸入一次）</label>
+    <input type="text" id="nick" maxlength="10" placeholder="例如：小明" autocomplete="nickname">
   </div>
+  <div id="nickShow" style="display:none">👤 暱稱：<b id="nickName"></b>　<a href="#" id="nickEdit">修改</a></div>
+  <label>這部影片想說什麼？（會在直播中唸出來並顯示）</label>
+  <input type="text" id="say" maxlength="50" placeholder="最多 50 字">
+  <label>影片連結</label>
+  <input type="url" id="url" placeholder="YouTube / Facebook / Instagram / Bilibili / TikTok / .mp4" autocomplete="off">
+  <div id="pv"><img id="pvImg" alt=""><div><b id="pvT"></b><div class="muted" id="pvP">預覽</div></div></div>
+  <button class="btn" id="go" style="margin-top:14px">🚀 送出投稿</button>
+  <div id="msg"></div>
+  <ul class="rules">
+    <li id="rule"></li>
+    <li>支援 YouTube、Facebook、Instagram、Bilibili、TikTok（需為公開影片、完整網址，短網址如 vm.tiktok.com、b23.tv 不支援）、mp4/webm</li>
+    <li>YouTube 影片必須「允許嵌入」，否則無法播放</li>
+    <li>禁止政治、色情、暴力等不當內容，管理員可隨時黑屏、靜音或刪除</li>
+  </ul>
 </div>
 </div>
 <script src="config.js"></script><script src="common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let pw = sessionStorage.getItem('adm') || '', state = null, timer = null, offset = 0;
-let ptimer = null, people = [], peopleAt = 0, peopleSig = '';
-let mismatchSince = 0, lastSig = '', previewId = null, pvMuted = true, pvKey = '', ticking = false, filled = false;
-const nowS = () => Date.now() + offset;
-function setState(s) { state = s; offset = s.now - Date.now(); render(); if (!filled) fillSettings(); }
+const safeFp = () => { try { return typeof getFp === 'function' ? getFp() : ''; } catch (e) { return ''; } };
+let offset = 0, st = null, netErr = '', me = { wait: 0, pending: false, at: 0 };
 
-function fillSettings() {
-  if (!state || !state.settings) return;
-  const S = state.settings;
-  $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending; $('sQueue').value = S.maxQueue || 50; $('sStrict').checked = S.strict !== false;
-  $('sMsg').value = S.closedMsg || ''; $('lUrl').value = (S.live && S.live.url) || ''; $('lTitle').value = (S.live && S.live.title) || '';
-  filled = true;
+// ---- 暱稱（存在這個瀏覽器，只需輸入一次）----
+function getNick() { try { return localStorage.getItem('nick') || ''; } catch (e) { return ''; } }
+function setNick(n) { try { localStorage.setItem('nick', n); } catch (e) {} }
+function showNick() {
+  const n = getNick();
+  $('nickRow').style.display = n ? 'none' : 'block';
+  $('nickShow').style.display = n ? 'block' : 'none';
+  $('nickName').textContent = n;
 }
-function playerState() {
-  const h = state && state.player;
-  if (!h || !h.t) return 0;
-  if (nowS() - h.t > 15000) return 0;
-  return h.started ? 2 : 1;
-}
-async function act(body) {
-  let r;
-  try { r = await apiPost({ ...body, password: pw }); }
-  catch (e) { toast('❌ 連線失敗，請再按一次'); return { ok: false }; }
-  if (r.state) setState(r.state);
-  if (!r.ok) {
-    if (r.error === 'auth' || r.error === 'nopw') logout();
-    else if (r.error === 'busy') toast('目前有影片正在播放，請先「停止播放」或等它結束');
-    else toast('❌ 操作失敗（' + (r.error || '未知') + '），請確認 Code.gs 已重新部署最新版本');
-  } else if (body.action === 'play') {
-    const ps = playerState();
-    toast(ps === 2 ? '▶ 已開始播放' : ps === 1 ? '▶ 已設為播放，但播放頁還沒點「開始」，請到播放頁點一下畫面' : '▶ 已設為播放，但偵測不到播放頁，請先開啟 player.html 並點一下畫面');
-  }
-  return r;
-}
-async function login() {
-  const er = $('err'); er.textContent = '';
-  const u = (API || '').trim();
-  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) {
-    er.textContent = '❌ 網站讀到的 config.js 網址是：' + (u ? (u.length > 60 ? u.slice(0, 30) + ' … ' + u.slice(-18) : u) : '(空的)') + '　→ 結尾必須是 /exec。若你剛改過，請確認已按 Commit changes，等 1~2 分鐘後按 Ctrl+F5。';
-    return;
-  }
-  pw = pw.trim();
-  er.textContent = '登入中…';
-  let r;
-  try { r = await apiPost({ action: 'auth', password: pw }); }
-  catch (e) { er.textContent = '❌ 連不上後端：請確認 Apps Script 部署時「誰可以存取」選「所有人」，且 config.js 用的是最新部署的網址'; return; }
-  if (!r || !r.ok) {
-    sessionStorage.removeItem('adm'); pw = '';
-    er.textContent = !r ? '❌ 後端沒有回應' :
-      r.error === 'auth' ? '❌ 密碼錯誤（請對照 Apps Script 指令碼屬性 ADMIN_PASSWORD，不要有空格）' :
-      r.error === 'nopw' ? '❌ 後端還沒設定密碼：到 Apps Script「專案設定 → 指令碼屬性」新增 ADMIN_PASSWORD，然後重新部署新版本' :
-      '❌ 後端是舊版程式：請把新的 Code.gs 貼上後，「部署 → 管理部署作業 → 編輯 → 新版本」重新部署';
-    return;
-  }
-  sessionStorage.setItem('adm', pw);
-  $('login').style.display = 'none'; $('panel').style.display = '';
-  setState(r.state);
-  loadPeople();
-  timer = setInterval(async () => { try { setState(await apiGet()); } catch (e) {} }, 3000);
-  ptimer = setInterval(loadPeople, 8000);
-  if (!ticking) { ticking = true; setInterval(render, 1000); }
-}
-function logout() {
-  clearInterval(timer); clearInterval(ptimer); people = []; peopleSig = ''; sessionStorage.removeItem('adm'); pw = ''; state = null; pvKey = ''; filled = false;
-  $('screen').innerHTML = '<div class="ph">選擇右側影片按「預覽」，或等待播放</div>';
-  $('panel').style.display = 'none'; $('login').style.display = 'block'; $('pw').value = '';
-}
-function thumb(it) {
-  const p = parseVideo(it.url);
-  if (!p) return '<div class="th">?</div>';
-  if (p.type === 'yt') return `<img class="th" src="${esc(thumbUrl(it.url))}" alt="">`;
-  if (p.type === 'file') return `<video class="th" src="${esc(p.src)}#t=0.5" preload="metadata" muted></video>`;
-  return `<div class="th">${esc(p.label)}</div>`;
-}
-function renderPreview() {
-  const c = state.control;
-  let id = previewId && state.queue.find(i => i.id === previewId) ? previewId : null;
-  if (!id) { previewId = null; id = c.current; }
-  const live = !!id && id === c.current;
-  const key = (id || '') + '|' + pvMuted + '|' + live;
-  if (key !== pvKey) {
-    pvKey = key;
-    const it = state.queue.find(i => i.id === id), box = $('screen');
-    if (!it) { box.innerHTML = '<div class="ph">選擇右側影片按「預覽」，或等待播放</div>'; }
+$('nickEdit').onclick = e => { e.preventDefault(); $('nick').value = getNick(); try { localStorage.removeItem('nick'); } catch (x) {} showNick(); $('nick').focus(); };
+showNick();
+$('nick').addEventListener('change', () => refresh());
+
+$('url').addEventListener('input', () => {
+  const u = $('url').value.trim(), p = parseVideo(u);
+  if (!p) { $('pv').style.display = 'none'; return; }
+  $('pv').style.display = 'flex'; $('pvImg').src = thumbUrl(u) || '';
+  $('pvImg').style.visibility = thumbUrl(u) ? 'visible' : 'hidden';
+  $('pvT').textContent = p.label + ' 影片'; $('pvP').textContent = '已辨識';
+  if (p.type === 'yt') fetchTitle(u).then(t => { if (t && $('url').value.trim() === u) $('pvT').textContent = t; });
+});
+
+$('go').onclick = async () => {
+  const url = $('url').value.trim(), msg = $('msg'), say = $('say').value.trim();
+  let nick = getNick() || $('nick').value.trim();
+  msg.className = 'errc';
+  if (!nick) { msg.textContent = '請先輸入暱稱'; return; }
+  if (!say) { msg.textContent = '請寫下這部影片想說什麼'; return; }
+  if (!parseVideo(url)) { msg.textContent = '不支援這個連結：請貼 YouTube / Facebook / Instagram / Bilibili / TikTok 的完整網址，或 mp4 連結'; return; }
+  if (url.length > 250) { msg.textContent = '連結太長'; return; }
+  $('go').disabled = true; msg.className = ''; msg.textContent = '檢查影片中…';
+  if (!(await embeddable(url))) { msg.className = 'errc'; msg.textContent = '這部影片不允許嵌入播放（影片擁有者關閉了），請換一部'; $('go').disabled = false; return; }
+  msg.textContent = '送出中…';
+  try {
+    const title = await fetchTitle(url);
+    const r = await apiPost({ action: 'add', url, title, nick, say, by: getClientId(), fp: safeFp() });
+    if (r.ok) { setNick(nick); showNick(); msg.className = 'okc'; msg.textContent = '✅ 已送出，等待管理員播放'; $('url').value = ''; $('say').value = ''; $('pv').style.display = 'none'; refresh(); }
     else {
-      const p = parseVideo(it.url);
-      const elapsed = live ? Math.max(0, Math.floor((nowS() - c.startedAt) / 1000)) : 0;
-      let el;
-      if (p && p.type === 'yt') {
-        el = document.createElement('iframe'); el.referrerPolicy = 'strict-origin-when-cross-origin';
-        el.src = `https://www.youtube-nocookie.com/embed/${p.id}?autoplay=1&rel=0&playsinline=1&mute=${pvMuted ? 1 : 0}` + (elapsed ? `&start=${elapsed}` : '');
-        el.allow = 'autoplay; encrypted-media; fullscreen'; el.allowFullscreen = true;
-      } else if (p && p.type === 'embed') {
-        el = document.createElement('iframe'); el.referrerPolicy = 'strict-origin-when-cross-origin';
-        el.src = p.src; el.allow = 'autoplay; encrypted-media; fullscreen'; el.allowFullscreen = true;
-      } else if (p) {
-        el = document.createElement('video'); el.src = p.src; el.autoplay = true; el.controls = true; el.muted = pvMuted; el.playsInline = true;
-        if (elapsed) el.addEventListener('loadedmetadata', () => { try { el.currentTime = elapsed; } catch (e) {} });
-      }
-      box.innerHTML = ''; if (el) box.appendChild(el);
+      msg.className = 'errc';
+      msg.textContent = r.error === 'closed' ? '目前已停止投稿' : r.error === 'cooldown' ? '你還在冷卻中，' + mmss(r.wait) + ' 後才能再投稿' :
+        r.error === 'pending' ? '你已經有一部影片在排隊或播放中' : r.error === 'full' ? '待播清單已滿，請稍後再試' :
+        r.error === 'dup' ? '這部已經在清單中' : r.error === 'needinfo' ? '請填寫暱稱和想說的話' : '送出失敗';
+      if (r.error === 'closed') refresh();
     }
-  }
-  const chips = [];
-  if (id) chips.push(live ? '<span class="chip live">● 直播同步</span>' : '<span class="chip pv">👁 預覽（觀眾看不到）</span>');
-  if (c.black) chips.push('<span class="chip bad">觀眾端：黑屏</span>');
-  else if (c.mute) chips.push('<span class="chip bad">觀眾端：靜音</span>');
-  let chipBox = document.getElementById('chips');
-  if (!chipBox) { chipBox = document.createElement('div'); chipBox.id = 'chips'; chipBox.className = 'chips'; $('screen').appendChild(chipBox); }
-  chipBox.innerHTML = chips.join('');
-  return id;
-}
-function render() {
-  if (!state) return;
-  tickPeople();
-  const c = state.control, S = state.settings || {};
-  $('verWarn').style.display = (state.settings && state.ver >= 5) ? 'none' : 'block';
-  $('bBlack').textContent = '⬛ 黑屏：' + (c.black ? '開' : '關'); $('bBlack').classList.toggle('on', c.black);
-  $('bMute').textContent = '🔇 靜音：' + (c.mute ? '開' : '關'); $('bMute').classList.toggle('on', c.mute);
-  $('bPvMute').textContent = (pvMuted ? '🔇' : '🔊') + ' 預覽靜音：' + (pvMuted ? '開' : '關');
-  $('bOpen').textContent = S.open ? '🚪 投稿：開放中（點擊 → 停止投稿）' : '🚫 投稿：已停止（點擊 → 重新開放）';
-  $('bOpen').className = 'btn ' + (S.open ? 'ok' : 'red');
+  } catch (e) { msg.className = 'errc'; msg.textContent = '連線失敗，請稍後再試' + (e && e.name === 'AbortError' ? '（後端回應逾時）' : e && e.message ? '（' + String(e.message).slice(0, 60) + '）' : ''); }
+  $('go').disabled = false;
+};
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
 
-  const playing = !!c.current;
-  const left = playing && c.limitMs > 0 ? c.limitMs - (nowS() - c.startedAt) : 0;
-  $('sQ').textContent = state.queue.length + (S.maxQueue ? ' / ' + S.maxQueue : '');
-  $('sP').textContent = playing ? (c.limitMs > 0 ? mmss(left) : '不限時') : '--:--';
-  $('sCd').textContent = S.cdMin > 0 ? S.cdMin + ' 分' : '不限';
-  const bw = $('barWrap'), bi = $('barI');
-  if (playing) { bw.className = 'bar'; bi.style.width = c.limitMs > 0 ? Math.min(100, (1 - left / c.limitMs) * 100) + '%' : '0%';
-    $('status').innerHTML = '<span class="tag">● 播放中</span> <span class="muted">' + (c.limitMs > 0 ? '時間到會自動停止' : '不限時，播完或按「停止播放」才會結束') + '</span>'; }
-  else { bw.className = 'bar'; bi.style.width = '0%';
-    $('status').innerHTML = '<span class="tag">✅ 可以播放</span>'; }
-  const ps = playerState();
-  let extra = '';
-  if (ps === 2) {
-    const h = state.player || {};
-    const mismatch = (h.want || '') !== (c.current || '') || !!h.blk !== !!c.black || !!h.mut !== !!c.mute;
-    if (mismatch) { if (!mismatchSince) mismatchSince = nowS(); } else mismatchSince = 0;
-    if (mismatchSince && nowS() - mismatchSince > 12000) extra = '<br>⚠ <b style="color:var(--bad)">播放頁沒有收到最新指令</b>（可能卡住或是舊版頁面）→ 在播放視窗按 Ctrl+F5 重新整理';
-    else if (c.current && h.cur !== c.current && nowS() - c.startedAt > 20000) extra = '<br>⚠ <b style="color:var(--warn)">播放頁還沒開始播這部</b>（載入中、正在唸暱稱，或被 YouTube 擋住）';
-    if (h.err) extra += '<br>播放頁回報：<b style="color:var(--bad)">' + esc(h.err === 'yt153' ? 'YouTube 錯誤 153（用 https 網址、不要用 OBS 內建瀏覽器）' : h.err === 'embed-fail' ? '這部影片無法嵌入播放' : h.err) + '</b>';
-  } else mismatchSince = 0;
-  $('pl').innerHTML = ps === 2 ? '📺 播放頁：<b style="color:var(--ok)">已連線</b>' + extra
-    : ps === 1 ? '📺 播放頁：<b style="color:var(--warn)">已開啟，但還沒點「開始」</b>（到播放頁點一下畫面）'
-    : '📺 播放頁：<b style="color:var(--bad)">未連線</b>（請另開 <a href="player.html" target="_blank">player.html</a> 並點一下畫面）';
+// ---- 直播卡 ----
+let liveShown = '';
+$('liveInline').onclick = () => {
+  const L = st.settings.live, p = parseVideo(L.url), box = $('liveFrame');
+  if (box.style.display === 'block') { box.style.display = 'none'; box.innerHTML = ''; $('liveInline').textContent = '在此頁觀看'; return; }
+  const src = p.type === 'yt' ? 'https://www.youtube-nocookie.com/embed/' + p.id + '?autoplay=1&rel=0' : p.src;
+  box.innerHTML = '<iframe referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen" allowfullscreen src="' + esc(src) + '"></iframe>';
+  box.style.display = 'block'; $('liveInline').textContent = '收起';
+};
 
-  const canPlay = !playing, shown = renderPreview();
-  const list = $('list');
-  const sig = JSON.stringify([state.queue.map(i => i.id + '|' + i.title + '|' + i.nick + '|' + i.say), c.current, canPlay, shown]);
-  if (sig === lastSig) return;
-  lastSig = sig;
-  if (!state.queue.length) { list.innerHTML = '<p class="muted">目前沒有待播影片，等觀眾投稿…</p>'; return; }
-  list.innerHTML = state.queue.map(it => `
-    <div class="item ${c.current === it.id ? 'cur' : ''} ${shown === it.id && c.current !== it.id ? 'sel' : ''}">
-      ${thumb(it)}
-      <div class="info">
-        ${c.current === it.id ? '<span class="tag">播放中</span> ' : ''}<b>${esc(it.title || '(無標題)')}</b>
-        ${(it.nick || it.say) ? `<div class="say">👤 <b style="display:inline">${esc(it.nick || '匿名')}</b>：${esc(it.say)}</div>` : ''}
-        <a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.url)}</a>
-      </div>
-      <div>
-        <button class="btn gray s" data-pv="${esc(it.id)}">👁 預覽</button>
-        <button class="btn ok s" data-play="${esc(it.id)}" ${canPlay ? '' : 'disabled'}>▶ 播放</button>
-        ${it.nick ? `<button class="btn warn s" data-cd="${esc(it.nick)}">⏱ 冷卻</button>` : ''}
-        <button class="btn red s" data-del="${esc(it.id)}">🗑</button>
-      </div>
-    </div>`).join('');
-}
-$('list').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.pv) { previewId = b.dataset.pv; render(); }
-  if (b.dataset.play) act({ action: 'play', id: b.dataset.play });
-  if (b.dataset.cd) {
-    const nick = b.dataset.cd, v = prompt('給「' + nick + '」冷卻幾分鐘？（0 = 解除冷卻）', '10');
-    if (v === null) return;
-    setCd(nkc(nick), nick, v);
-  }
-  if (b.dataset.del) { if (confirm('刪除這部影片？')) act({ action: 'remove', id: b.dataset.del }); }
-});
-$('bFollow').onclick = () => { previewId = null; render(); };
-$('bPvMute').onclick = () => { pvMuted = !pvMuted; render(); };
-$('bBlack').onclick = () => act({ action: 'setControl', black: !state.control.black });
-$('bMute').onclick = () => act({ action: 'setControl', mute: !state.control.mute });
-$('bStop').onclick = () => { if (confirm('停止目前影片？')) act({ action: 'stop' }); };
-$('bClear').onclick = () => { if (confirm('確定清空所有影片？')) act({ action: 'clear' }); };
-$('bOpen').onclick = async () => {
-  const open = !state.settings.open;
-  const r = await act({ action: 'setSettings', open, closedMsg: $('sMsg').value });
-  if (!r.ok) return;
-  if (!r.state || !r.state.settings || r.state.settings.open !== open) toast('⚠ 沒有生效：後端是舊版，請重新部署新版 Code.gs');
-  else toast(open ? '✅ 已開放投稿' : '🚫 已停止投稿，觀眾會看到停止訊息（最多 10 秒內更新）');
-};
-$('bSave').onclick = async () => {
-  const r = await act({ action: 'setSettings', maxMin: $('sMax').value, otherMin: $('sOther').value, cdMin: $('sCdIn').value, onePending: $('sOne').checked, strict: $('sStrict').checked, maxQueue: $('sQueue').value, closedMsg: $('sMsg').value });
-  if (r.ok) { fillSettings(); toast('✅ 設定已儲存，立即生效'); }
-};
-$('bLive').onclick = async () => {
-  const u = $('lUrl').value.trim();
-  if (!/^https?:\/\//i.test(u)) { toast('請貼上 http(s):// 開頭的直播網址'); return; }
-  const r = await act({ action: 'setSettings', liveUrl: u, liveTitle: $('lTitle').value });
-  if (r.ok) toast('📡 直播連結已發布，投稿頁已顯示');
-};
-$('bLiveOff').onclick = async () => {
-  const r = await act({ action: 'setSettings', liveUrl: '', liveTitle: '' });
-  if (r.ok) { $('lUrl').value = ''; $('lTitle').value = ''; toast('已關閉直播連結'); }
-};
-// ---------- 人員管理 ----------
-const nkc = n => String(n || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '').slice(0, 20);
-function leftMs(v) { return Math.max(0, v - (Date.now() - peopleAt)); }
-function applyPeople(r) {
-  if (!r || !r.ok || !r.people) return false;
-  people = r.people; peopleAt = Date.now(); renderPeople(); return true;
-}
-async function loadPeople() {
-  if (!pw) return;
-  try { const r = await apiPost({ action: 'people', password: pw }); if (r && !r.ok && (r.error === 'auth' || r.error === 'nopw')) return; applyPeople(r); } catch (e) {}
-}
-function renderPeople() {
-  const box = $('people');
-  const sig = JSON.stringify(people.map(p => [p.nk, p.nick, p.queued, leftMs(p.manual) > 0, leftMs(p.auto) > 0]));
-  if (sig === peopleSig) { tickPeople(); return; }
-  peopleSig = sig;
-  if (!people.length) { box.innerHTML = '<p class="muted">還沒有人投稿過，投稿後暱稱會出現在這裡…</p>'; return; }
-  box.innerHTML = people.map(p => {
-    const m = leftMs(p.manual) > 0, a = leftMs(p.auto) > 0;
-    return `<div class="person ${m || a ? 'cdon' : ''}" data-nk="${esc(p.nk)}">
-      <div class="nm">👤 ${esc(p.nick)}<small>${p.queued ? '<span class="tag que">排隊 ' + p.queued + ' 部</span> ' : ''}${m ? '<span class="tag cdp">管理員冷卻 <span data-m="' + esc(p.nk) + '"></span></span> ' : ''}${a ? '<span class="tag cdp">自動冷卻 <span data-a="' + esc(p.nk) + '"></span></span>' : ''}${!p.queued && !m && !a ? '目前沒有限制' : ''}</small></div>
-      <input type="number" min="1" max="10080" step="1" value="10" data-in="${esc(p.nk)}" title="分鐘"> <span class="muted">分</span>
-      <button class="btn warn s" data-give="${esc(p.nk)}">⏱ 給冷卻</button>
-      <button class="btn gray s" data-free="${esc(p.nk)}">✅ 解除</button>
-    </div>`;
-  }).join('');
-  tickPeople();
-}
-function tickPeople() {
-  if (!people.length) return;
-  people.forEach(p => {
-    const m = document.querySelector('[data-m="' + CSS.escape(p.nk) + '"]'), a = document.querySelector('[data-a="' + CSS.escape(p.nk) + '"]');
-    if (m) m.textContent = mmss(leftMs(p.manual));
-    if (a) a.textContent = mmss(leftMs(p.auto));
-  });
-  const sig = JSON.stringify(people.map(p => [p.nk, p.nick, p.queued, leftMs(p.manual) > 0, leftMs(p.auto) > 0]));
-  if (sig !== peopleSig) renderPeople();
-}
-async function setCd(nk, nick, minutes) {
-  const m = Number(minutes);
-  if (!isFinite(m) || m < 0 || m > 10080) { toast('請輸入 0～10080 分鐘'); return; }
-  let r;
-  try { r = await apiPost({ action: 'setPersonCd', password: pw, nk, nick, min: m }); }
-  catch (e) { toast('❌ 連線失敗，請再按一次'); return; }
-  if (!r || !r.ok) {
-    if (r && (r.error === 'auth' || r.error === 'nopw')) logout();
-    else toast('❌ 操作失敗（' + ((r && r.error) || '未知') + '），請確認 Code.gs 已重新部署最新版本');
+function paint() {
+  if (!st) {
+    if (netErr) { $('dot').className = 'dot'; $('liveT').textContent = netErr; $('liveS').textContent = ''; $('go').disabled = true; }
     return;
   }
-  applyPeople(r);
-  toast(m > 0 ? '⏱ 已給「' + nick + '」冷卻 ' + m + ' 分鐘' : '✅ 已解除「' + nick + '」的冷卻');
+  if (!st.settings || !(st.ver >= 5)) {
+    $('dot').className = 'dot'; $('liveT').textContent = '⚠ 網站後端還是舊版，投稿暫時無法使用';
+    $('liveS').textContent = '（管理員請把新的 Code.gs 重新貼上，並「部署 → 管理部署作業 → 編輯 → 新版本」）'; $('go').disabled = true; return;
+  }
+  const S = st.settings, c = st.control, now = Date.now() + offset;
+  // 直播
+  const L = S.live;
+  if (L && L.url) {
+    $('liveCard').style.display = 'block'; $('liveName').textContent = L.title || '直播進行中'; $('liveGo').href = L.url;
+    const p = parseVideo(L.url); $('liveInline').style.display = p && p.type !== 'file' ? '' : 'none';
+    if (liveShown !== L.url) { liveShown = L.url; $('liveFrame').style.display = 'none'; $('liveFrame').innerHTML = ''; $('liveInline').textContent = '在此頁觀看'; }
+  } else { $('liveCard').style.display = 'none'; liveShown = ''; $('liveFrame').innerHTML = ''; }
+  // 是否開放投稿
+  $('closed').style.display = S.open ? 'none' : 'block'; $('closedT').textContent = S.closedMsg || '目前已停止投稿';
+  $('form').style.display = S.open ? '' : 'none';
+  // 播放狀態
+  const cur = st.queue.find(i => i.id === c.current);
+  const dot = $('dot'); dot.className = 'dot';
+  if (cur) { dot.classList.add('on'); $('liveT').textContent = '正在播放：' + (cur.title || '影片'); $('liveS').textContent = (c.limitMs > 0 ? '剩餘約 ' + mmss(c.limitMs - (now - c.startedAt)) + '　｜　' : '') + '待播 ' + st.queue.length + ' 部'; }
+  else { $('liveT').textContent = '目前沒有播放'; $('liveS').textContent = '待播 ' + st.queue.length + ' 部'; }
+  const r1 = S.maxMin > 0 ? 'YouTube／mp4 單部最長 ' + S.maxMin + ' 分鐘' : '播放時間不限';
+  const r2 = S.cdMin > 0 ? '；<b>每人每 ' + S.cdMin + ' 分鐘只能播一次</b>' : '；投稿次數不限';
+  const r3 = S.otherMin > 0 ? '；其他平台每部播放 ' + S.otherMin + ' 分鐘' : '';
+  $('rule').innerHTML = r1 + r2 + r3;
+  const w = me.wait - (Date.now() - me.at), m = $('meS'), btn = $('go');
+  if (w > 0) { m.innerHTML = '⏳ 你的冷卻中：<b>' + mmss(w) + '</b> 後可再投稿'; m.style.color = 'var(--warn)'; btn.disabled = true; }
+  else if (me.pending) { m.textContent = '🎞 你的影片正在排隊或播放中'; m.style.color = 'var(--ok)'; btn.disabled = true; }
+  else { m.textContent = S.open ? '✅ 你現在可以投稿' : ''; m.style.color = 'var(--ok)'; btn.disabled = false; }
 }
-$('people').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const nk = b.dataset.give || b.dataset.free; if (!nk) return;
-  const p = people.find(x => x.nk === nk); if (!p) return;
-  if (b.dataset.give) setCd(nk, p.nick, document.querySelector('[data-in="' + CSS.escape(nk) + '"]').value);
-  else setCd(nk, p.nick, 0);
-});
-$('bPeople').onclick = () => { loadPeople(); toast('已更新人員名單'); };
-$('bOut').onclick = logout;
-$('loginBtn').onclick = () => { pw = $('pw').value; login(); };
-$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
-if (pw) login();
+async function refresh() {
+  try { st = await apiGet(); offset = st.now - Date.now(); netErr = ''; }
+  catch (e) { if (!st) netErr = '❌ 連不上後端：請管理員檢查 config.js 的網址，以及 Apps Script 部署權限是否為「所有人」'; }
+  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId(), fp: safeFp(), nick: getNick() || $('nick').value.trim() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
+  paint();
+}
+refresh(); setInterval(refresh, 10000); setInterval(paint, 1000);
 </script></body></html>
