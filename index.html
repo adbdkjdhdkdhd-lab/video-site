@@ -61,6 +61,7 @@ label{display:block;margin:12px 0 6px;font-size:13px;color:var(--mut)}
 <script src="config.js"></script><script src="common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const safeFp = () => { try { return typeof getFp === 'function' ? getFp() : ''; } catch (e) { return ''; } };
 let offset = 0, st = null, netErr = '', me = { wait: 0, pending: false, at: 0 };
 
 // ---- 暱稱（存在這個瀏覽器，只需輸入一次）----
@@ -98,7 +99,7 @@ $('go').onclick = async () => {
   msg.textContent = '送出中…';
   try {
     const title = await fetchTitle(url);
-    const r = await apiPost({ action: 'add', url, title, nick, say, by: getClientId(), fp: getFp() });
+    const r = await apiPost({ action: 'add', url, title, nick, say, by: getClientId(), fp: safeFp() });
     if (r.ok) { setNick(nick); showNick(); msg.className = 'okc'; msg.textContent = '✅ 已送出，等待管理員播放'; $('url').value = ''; $('say').value = ''; $('pv').style.display = 'none'; refresh(); }
     else {
       msg.className = 'errc';
@@ -107,7 +108,7 @@ $('go').onclick = async () => {
         r.error === 'dup' ? '這部已經在清單中' : r.error === 'needinfo' ? '請填寫暱稱和想說的話' : '送出失敗';
       if (r.error === 'closed') refresh();
     }
-  } catch (e) { msg.className = 'errc'; msg.textContent = '連線失敗，請稍後再試'; }
+  } catch (e) { msg.className = 'errc'; msg.textContent = '連線失敗，請稍後再試' + (e && e.name === 'AbortError' ? '（後端回應逾時）' : e && e.message ? '（' + String(e.message).slice(0, 60) + '）' : ''); }
   $('go').disabled = false;
 };
 $('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
@@ -159,7 +160,7 @@ function paint() {
 async function refresh() {
   try { st = await apiGet(); offset = st.now - Date.now(); netErr = ''; }
   catch (e) { if (!st) netErr = '❌ 連不上後端：請管理員檢查 config.js 的網址，以及 Apps Script 部署權限是否為「所有人」'; }
-  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId(), fp: getFp(), nick: getNick() || $('nick').value.trim() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
+  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId(), fp: safeFp(), nick: getNick() || $('nick').value.trim() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
   paint();
 }
 refresh(); setInterval(refresh, 10000); setInterval(paint, 1000);
