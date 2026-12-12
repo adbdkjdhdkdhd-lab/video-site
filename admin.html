@@ -64,6 +64,7 @@
     <div>
       <div class="card">
         <div id="status"></div>
+        <div id="pl" style="margin-top:8px;font-size:13px"></div>
         <div class="bar" id="barWrap"><i id="barI"></i></div>
         <div class="stat">
           <div><b id="sQ">0</b><span class="muted">待播</span></div>
@@ -83,23 +84,38 @@
 <script>
 const $ = id => document.getElementById(id);
 let pw = sessionStorage.getItem('adm') || '', state = null, timer = null, offset = 0;
-let previewId = null, pvMuted = true, pvKey = '', ticking = false;
+let lastSig = '', previewId = null, pvMuted = true, pvKey = '', ticking = false;
 const nowS = () => Date.now() + offset;
 function setState(s) { state = s; offset = s.now - Date.now(); render(); }
 
+function playerState() {
+  const h = state && state.player;
+  if (!h || !h.t) return 0;                       // 從沒連線
+  if (nowS() - h.t > 15000) return 0;             // 超過 15 秒沒回報
+  return h.started ? 2 : 1;                       // 1 = 已開啟但尚未點「開始」；2 = 正常
+}
 async function act(body) {
-  const r = await apiPost({ ...body, password: pw });
+  let r;
+  try { r = await apiPost({ ...body, password: pw }); }
+  catch (e) { toast('❌ 連線失敗，請再按一次'); return { ok: false }; }
   if (r.state) setState(r.state);
   if (!r.ok) {
     if (r.error === 'auth' || r.error === 'nopw') logout();
-    else if (r.error === 'busy') toast('目前有影片正在播放，請先停止或等它結束');
+    else if (r.error === 'busy') toast('目前有影片正在播放，請先「停止播放」或等它結束');
+    else toast('❌ 操作失敗（' + (r.error || '未知') + '），請確認 Code.gs 已重新部署最新版本');
+  } else if (body.action === 'play') {
+    const ps = playerState();
+    toast(ps === 2 ? '▶ 已開始播放' : ps === 1 ? '▶ 已設為播放，但播放頁還沒點「開始」，請到播放頁點一下畫面' : '▶ 已設為播放，但偵測不到播放頁，請先開啟 player.html 並點一下畫面');
   }
   return r;
 }
 async function login() {
   const er = $('err'); er.textContent = '';
-  if (!API || !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(API)) {
-    er.textContent = '❌ config.js 的網址還沒設定好（要換成 https://script.google.com/macros/s/……/exec 的網址）'; return;
+  const u = (API || '').trim();
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) {
+    er.textContent = '❌ 網站讀到的 config.js 網址是：' + (u ? (u.length > 60 ? u.slice(0, 30) + ' … ' + u.slice(-18) : u) : '(空的)') +
+      '　→ 結尾必須是 /exec。若你剛改過，請確認已按 Commit changes，等 1~2 分鐘後按 Ctrl+F5。';
+    return;
   }
   pw = pw.trim();
   er.textContent = '登入中…';
@@ -146,7 +162,7 @@ function renderPreview() {
       const elapsed = live ? Math.max(0, Math.floor((nowS() - c.startedAt) / 1000)) : 0;
       if (p && p.type === 'yt') {
         el.referrerPolicy = 'strict-origin-when-cross-origin';
-        el.src = `https://www.youtube.com/embed/${p.id}?autoplay=1&rel=0&playsinline=1&mute=${pvMuted ? 1 : 0}` + (elapsed ? `&start=${elapsed}` : '');
+        el.src = `https://www.youtube-nocookie.com/embed/${p.id}?autoplay=1&rel=0&playsinline=1&mute=${pvMuted ? 1 : 0}` + (elapsed ? `&start=${elapsed}` : '');
         el.allow = 'autoplay; encrypted-media; fullscreen'; el.allowFullscreen = true;
       } else if (p) {
         el.src = p.src; el.autoplay = true; el.controls = true; el.muted = pvMuted; el.playsInline = true;
@@ -181,8 +197,15 @@ function render() {
   else { bw.className = 'bar'; bi.style.width = '0%';
     $('status').innerHTML = '<span class="tag">✅ 可以播放</span> <span class="muted">單部最長 5 分鐘；每人每 10 分鐘只能播一次</span>'; }
 
+  const ps = playerState();
+  $('pl').innerHTML = ps === 2 ? '📺 播放頁：<b style="color:var(--ok)">已連線</b>'
+    : ps === 1 ? '📺 播放頁：<b style="color:var(--warn)">已開啟，但還沒點「開始」</b>（到播放頁點一下畫面）'
+    : '📺 播放頁：<b style="color:var(--bad)">未連線</b>（請另開 <a href="player.html" target="_blank">player.html</a> 並點一下畫面）';
   const canPlay = !playing, shown = renderPreview();
   const list = $('list');
+  const sig = JSON.stringify([state.queue.map(i => i.id + '|' + i.title), c.current, canPlay, shown]);
+  if (sig === lastSig) return;   // 清單沒變就不重畫，避免按鈕被重建而吃掉點擊
+  lastSig = sig;
   if (!state.queue.length) { list.innerHTML = '<p class="muted">目前沒有待播影片，等觀眾投稿…</p>'; return; }
   list.innerHTML = state.queue.map(it => `
     <div class="item ${c.current === it.id ? 'cur' : ''} ${shown === it.id && c.current !== it.id ? 'sel' : ''}">
