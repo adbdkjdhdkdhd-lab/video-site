@@ -27,13 +27,14 @@
 .sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
 .sec h3{font-size:15px;margin-bottom:6px}
 .sw{display:flex;align-items:center;gap:8px;font-size:14px}
-
-.people-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--bd);animation:slideIn .35s both}
-.people-name{font-weight:700;min-width:90px;flex:1}
-.people-state{font-size:12px;color:var(--mut);min-width:95px}
-.people-row input{width:90px!important;padding:8px!important;font-size:13px!important}
-.people-actions{display:flex;align-items:center;gap:5px}
-.people-empty{padding:14px 0;color:var(--mut);font-size:13px}
+.person{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid transparent;margin-bottom:8px;animation:slideIn .4s cubic-bezier(.2,.8,.2,1) both;transition:border-color .2s,background .2s}
+.person:hover{background:rgba(255,255,255,.06)}
+.person.cdon{border-color:var(--warn);background:rgba(255,176,32,.08)}
+.person .nm{flex:1;min-width:110px;font-weight:700;word-break:break-all}
+.person .nm small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.person input[type=number]{width:76px;padding:7px 8px;border-radius:9px;border:1px solid var(--bd);background:rgba(0,0,0,.35);color:var(--txt);font-size:14px}
+.tag.cdp{background:var(--warn);color:#311;animation:none}
+.tag.que{background:var(--pri);color:#fff;animation:none}
 </style></head><body><div class="wrap">
 
 <div id="login" class="card" style="display:block">
@@ -83,6 +84,7 @@
             <div><label>每人冷卻（分鐘）</label><input type="number" id="sCdIn" min="0" max="600" step="0.5"></div>
             <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sOne"> 每人同時只能 1 部</span></div>
             <div><label>待播清單上限（部，1～200）</label><input type="number" id="sQueue" min="1" max="200" step="1"></div>
+            <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sStrict"> 同裝置特徵視為同一人（防無痕）</span></div>
           </div>
           <div class="muted">FB/IG/B站/TikTok 無法偵測播完，所以用「其他平台每部播放」時間自動結束（0 = 要手動按停止）。</div>
           <button class="btn ok" id="bSave" style="margin-top:8px">💾 儲存設定</button>
@@ -113,13 +115,12 @@
         </div>
         <div id="list" style="margin-top:10px"></div>
       </div>
-      <div class="card people-card" style="margin-top:16px">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <h3>👥 人員管理／個別冷卻</h3>
-          <button class="btn gray s" id="bUsersRefresh">重新整理</button>
+      <div class="card" style="margin-top:16px" id="peopleCard">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3>👥 人員管理</h3><button class="btn gray s" id="bPeople">重新整理</button>
         </div>
-        <p class="muted">依投稿暱稱辨識；同一暱稱在一般／無痕視窗會共用冷卻。輸入 0 可解除管理員設定的個別冷卻。</p>
-        <div id="peopleList" class="people-list"><p class="muted">登入後載入人員資料…</p></div>
+        <div class="muted" style="margin:6px 0 10px">投稿過的暱稱都會出現在這裡。輸入分鐘按「給冷卻」，該暱稱與同一裝置在時間內都不能投稿（換無痕、換暱稱也一樣）；按「解除」可立刻清除。</div>
+        <div id="people"><p class="muted">載入中…</p></div>
       </div>
     </div>
   </div>
@@ -129,6 +130,7 @@
 <script>
 const $ = id => document.getElementById(id);
 let pw = sessionStorage.getItem('adm') || '', state = null, timer = null, offset = 0;
+let ptimer = null, people = [], peopleAt = 0, peopleSig = '';
 let mismatchSince = 0, lastSig = '', previewId = null, pvMuted = true, pvKey = '', ticking = false, filled = false;
 const nowS = () => Date.now() + offset;
 function setState(s) { state = s; offset = s.now - Date.now(); render(); if (!filled) fillSettings(); }
@@ -136,7 +138,7 @@ function setState(s) { state = s; offset = s.now - Date.now(); render(); if (!fi
 function fillSettings() {
   if (!state || !state.settings) return;
   const S = state.settings;
-  $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending; $('sQueue').value = S.maxQueue || 50;
+  $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending; $('sQueue').value = S.maxQueue || 50; $('sStrict').checked = S.strict !== false;
   $('sMsg').value = S.closedMsg || ''; $('lUrl').value = (S.live && S.live.url) || ''; $('lTitle').value = (S.live && S.live.title) || '';
   filled = true;
 }
@@ -184,11 +186,13 @@ async function login() {
   sessionStorage.setItem('adm', pw);
   $('login').style.display = 'none'; $('panel').style.display = '';
   setState(r.state);
+  loadPeople();
   timer = setInterval(async () => { try { setState(await apiGet()); } catch (e) {} }, 3000);
-  if (!ticking) { ticking = true; setInterval(render, 1000); setInterval(refreshUsers, 15000); }\n  refreshUsers();
+  ptimer = setInterval(loadPeople, 8000);
+  if (!ticking) { ticking = true; setInterval(render, 1000); }
 }
 function logout() {
-  clearInterval(timer); sessionStorage.removeItem('adm'); pw = ''; state = null; pvKey = ''; filled = false;
+  clearInterval(timer); clearInterval(ptimer); people = []; peopleSig = ''; sessionStorage.removeItem('adm'); pw = ''; state = null; pvKey = ''; filled = false;
   $('screen').innerHTML = '<div class="ph">選擇右側影片按「預覽」，或等待播放</div>';
   $('panel').style.display = 'none'; $('login').style.display = 'block'; $('pw').value = '';
 }
@@ -238,6 +242,7 @@ function renderPreview() {
 }
 function render() {
   if (!state) return;
+  tickPeople();
   const c = state.control, S = state.settings || {};
   $('verWarn').style.display = (state.settings && state.ver >= 5) ? 'none' : 'block';
   $('bBlack').textContent = '⬛ 黑屏：' + (c.black ? '開' : '關'); $('bBlack').classList.toggle('on', c.black);
@@ -287,48 +292,20 @@ function render() {
       <div>
         <button class="btn gray s" data-pv="${esc(it.id)}">👁 預覽</button>
         <button class="btn ok s" data-play="${esc(it.id)}" ${canPlay ? '' : 'disabled'}>▶ 播放</button>
+        ${it.nick ? `<button class="btn warn s" data-cd="${esc(it.nick)}">⏱ 冷卻</button>` : ''}
         <button class="btn red s" data-del="${esc(it.id)}">🗑</button>
       </div>
     </div>`).join('');
 }
-
-let adminUsers = [];
-function renderUsers(users) {
-  if (users) adminUsers = users;
-  const box = $('peopleList');
-  if (!adminUsers.length) { box.innerHTML = '<div class="people-empty">目前尚無投稿紀錄。觀眾完成播放後，暱稱會出現在這裡。</div>'; return; }
-  box.innerHTML = adminUsers.map(u => `
-    <div class="people-row" data-user="${esc(u.key)}">
-      <div class="people-name">👤 ${esc(u.nick)}</div>
-      <div class="people-state">${u.wait > 0 ? '⏳ 冷卻中 ' + mmss(u.wait) : '✅ 可投稿'}</div>
-      <div class="people-actions">
-        <input type="number" min="0" max="10080" step="1" value="10" aria-label="設定冷卻分鐘" data-minutes="${esc(u.key)}">
-        <span class="muted">分鐘</span>
-        <button class="btn warn s" data-cool="${esc(u.key)}">設定</button>
-        <button class="btn gray s" data-clear-cool="${esc(u.key)}">解除</button>
-      </div>
-    </div>`).join('');
-}
-async function refreshUsers() {
-  if (!pw) return;
-  const r = await act({ action: 'getUsers' });
-  if (r && r.ok) renderUsers(r.users || []);
-}
-$('peopleList').addEventListener('click', async e => {
-  const b=e.target.closest('button'); if(!b) return;
-  const key=b.dataset.cool || b.dataset.clearCool;
-  if(!key) return;
-  const input=$('peopleList').querySelector('[data-minutes="' + key + '"]');
-  const minutes=b.dataset.clearCool ? 0 : Number(input.value);
-  if (!Number.isFinite(minutes) || minutes < 0 || minutes > 10080) { toast('請輸入 0～10080 分鐘'); return; }
-  const r=await act({action:'setUserCooldown',key,minutes});
-  if(r.ok) { renderUsers(r.users || []); toast(minutes ? '已設定個別冷卻 ' + minutes + ' 分鐘' : '已解除個別冷卻'); }
-});
-$('bUsersRefresh').onclick=refreshUsers;
-\n$('list').addEventListener('click', e => {
+$('list').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.pv) { previewId = b.dataset.pv; render(); }
   if (b.dataset.play) act({ action: 'play', id: b.dataset.play });
+  if (b.dataset.cd) {
+    const nick = b.dataset.cd, v = prompt('給「' + nick + '」冷卻幾分鐘？（0 = 解除冷卻）', '10');
+    if (v === null) return;
+    setCd(nkc(nick), nick, v);
+  }
   if (b.dataset.del) { if (confirm('刪除這部影片？')) act({ action: 'remove', id: b.dataset.del }); }
 });
 $('bFollow').onclick = () => { previewId = null; render(); };
@@ -345,7 +322,7 @@ $('bOpen').onclick = async () => {
   else toast(open ? '✅ 已開放投稿' : '🚫 已停止投稿，觀眾會看到停止訊息（最多 10 秒內更新）');
 };
 $('bSave').onclick = async () => {
-  const r = await act({ action: 'setSettings', maxMin: $('sMax').value, otherMin: $('sOther').value, cdMin: $('sCdIn').value, onePending: $('sOne').checked, maxQueue: $('sQueue').value, closedMsg: $('sMsg').value });
+  const r = await act({ action: 'setSettings', maxMin: $('sMax').value, otherMin: $('sOther').value, cdMin: $('sCdIn').value, onePending: $('sOne').checked, strict: $('sStrict').checked, maxQueue: $('sQueue').value, closedMsg: $('sMsg').value });
   if (r.ok) { fillSettings(); toast('✅ 設定已儲存，立即生效'); }
 };
 $('bLive').onclick = async () => {
@@ -358,6 +335,66 @@ $('bLiveOff').onclick = async () => {
   const r = await act({ action: 'setSettings', liveUrl: '', liveTitle: '' });
   if (r.ok) { $('lUrl').value = ''; $('lTitle').value = ''; toast('已關閉直播連結'); }
 };
+// ---------- 人員管理 ----------
+const nkc = n => String(n || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '').slice(0, 20);
+function leftMs(v) { return Math.max(0, v - (Date.now() - peopleAt)); }
+function applyPeople(r) {
+  if (!r || !r.ok || !r.people) return false;
+  people = r.people; peopleAt = Date.now(); renderPeople(); return true;
+}
+async function loadPeople() {
+  if (!pw) return;
+  try { const r = await apiPost({ action: 'people', password: pw }); if (r && !r.ok && (r.error === 'auth' || r.error === 'nopw')) return; applyPeople(r); } catch (e) {}
+}
+function renderPeople() {
+  const box = $('people');
+  const sig = JSON.stringify(people.map(p => [p.nk, p.nick, p.queued, leftMs(p.manual) > 0, leftMs(p.auto) > 0]));
+  if (sig === peopleSig) { tickPeople(); return; }
+  peopleSig = sig;
+  if (!people.length) { box.innerHTML = '<p class="muted">還沒有人投稿過，投稿後暱稱會出現在這裡…</p>'; return; }
+  box.innerHTML = people.map(p => {
+    const m = leftMs(p.manual) > 0, a = leftMs(p.auto) > 0;
+    return `<div class="person ${m || a ? 'cdon' : ''}" data-nk="${esc(p.nk)}">
+      <div class="nm">👤 ${esc(p.nick)}<small>${p.queued ? '<span class="tag que">排隊 ' + p.queued + ' 部</span> ' : ''}${m ? '<span class="tag cdp">管理員冷卻 <span data-m="' + esc(p.nk) + '"></span></span> ' : ''}${a ? '<span class="tag cdp">自動冷卻 <span data-a="' + esc(p.nk) + '"></span></span>' : ''}${!p.queued && !m && !a ? '目前沒有限制' : ''}</small></div>
+      <input type="number" min="1" max="10080" step="1" value="10" data-in="${esc(p.nk)}" title="分鐘"> <span class="muted">分</span>
+      <button class="btn warn s" data-give="${esc(p.nk)}">⏱ 給冷卻</button>
+      <button class="btn gray s" data-free="${esc(p.nk)}">✅ 解除</button>
+    </div>`;
+  }).join('');
+  tickPeople();
+}
+function tickPeople() {
+  if (!people.length) return;
+  people.forEach(p => {
+    const m = document.querySelector('[data-m="' + CSS.escape(p.nk) + '"]'), a = document.querySelector('[data-a="' + CSS.escape(p.nk) + '"]');
+    if (m) m.textContent = mmss(leftMs(p.manual));
+    if (a) a.textContent = mmss(leftMs(p.auto));
+  });
+  const sig = JSON.stringify(people.map(p => [p.nk, p.nick, p.queued, leftMs(p.manual) > 0, leftMs(p.auto) > 0]));
+  if (sig !== peopleSig) renderPeople();
+}
+async function setCd(nk, nick, minutes) {
+  const m = Number(minutes);
+  if (!isFinite(m) || m < 0 || m > 10080) { toast('請輸入 0～10080 分鐘'); return; }
+  let r;
+  try { r = await apiPost({ action: 'setPersonCd', password: pw, nk, nick, min: m }); }
+  catch (e) { toast('❌ 連線失敗，請再按一次'); return; }
+  if (!r || !r.ok) {
+    if (r && (r.error === 'auth' || r.error === 'nopw')) logout();
+    else toast('❌ 操作失敗（' + ((r && r.error) || '未知') + '），請確認 Code.gs 已重新部署最新版本');
+    return;
+  }
+  applyPeople(r);
+  toast(m > 0 ? '⏱ 已給「' + nick + '」冷卻 ' + m + ' 分鐘' : '✅ 已解除「' + nick + '」的冷卻');
+}
+$('people').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const nk = b.dataset.give || b.dataset.free; if (!nk) return;
+  const p = people.find(x => x.nk === nk); if (!p) return;
+  if (b.dataset.give) setCd(nk, p.nick, document.querySelector('[data-in="' + CSS.escape(nk) + '"]').value);
+  else setCd(nk, p.nick, 0);
+});
+$('bPeople').onclick = () => { loadPeople(); toast('已更新人員名單'); };
 $('bOut').onclick = logout;
 $('loginBtn').onclick = () => { pw = $('pw').value; login(); };
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });

@@ -78,6 +78,27 @@ function getClientId() {
   } catch (e) { return 'v' + Math.random().toString(36).slice(2, 12); }
 }
 
+// 裝置特徵碼：無痕模式下瀏覽器 ID 會變，但這組特徵通常不變，後端用它防止無痕繞過冷卻
+function getFp() {
+  if (window.__fp) return window.__fp;
+  let cv = '';
+  try {
+    const k = document.createElement('canvas'); k.width = 220; k.height = 40;
+    const x = k.getContext('2d'); x.textBaseline = 'top'; x.font = '16px Arial';
+    x.fillStyle = '#f60'; x.fillRect(10, 5, 80, 20); x.fillStyle = '#069'; x.fillText('vid-fp 影片 ☺', 4, 8);
+    cv = k.toDataURL();
+  } catch (e) {}
+  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+  const n = navigator, s = screen;
+  const raw = [n.userAgent, n.language, (n.languages || []).join(','), n.platform, n.hardwareConcurrency, n.maxTouchPoints,
+    s.width, s.height, s.colorDepth, window.devicePixelRatio, new Date().getTimezoneOffset(), tz, cv].join('|');
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;   // cyrb53
+  for (let i = 0; i < raw.length; i++) { const ch = raw.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (window.__fp = 'f' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36));
+}
+
 async function embeddable(url) {
   const p = parseVideo(url);
   if (!p || p.type !== 'yt') return true;

@@ -74,6 +74,7 @@ function showNick() {
 }
 $('nickEdit').onclick = e => { e.preventDefault(); $('nick').value = getNick(); try { localStorage.removeItem('nick'); } catch (x) {} showNick(); $('nick').focus(); };
 showNick();
+$('nick').addEventListener('change', () => refresh());
 
 $('url').addEventListener('input', () => {
   const u = $('url').value.trim(), p = parseVideo(u);
@@ -97,7 +98,7 @@ $('go').onclick = async () => {
   msg.textContent = '送出中…';
   try {
     const title = await fetchTitle(url);
-    const r = await apiPost({ action: 'add', url, title, nick, say, by: getClientId() });
+    const r = await apiPost({ action: 'add', url, title, nick, say, by: getClientId(), fp: getFp() });
     if (r.ok) { setNick(nick); showNick(); msg.className = 'okc'; msg.textContent = '✅ 已送出，等待管理員播放'; $('url').value = ''; $('say').value = ''; $('pv').style.display = 'none'; refresh(); }
     else {
       msg.className = 'errc';
@@ -158,7 +159,7 @@ function paint() {
 async function refresh() {
   try { st = await apiGet(); offset = st.now - Date.now(); netErr = ''; }
   catch (e) { if (!st) netErr = '❌ 連不上後端：請管理員檢查 config.js 的網址，以及 Apps Script 部署權限是否為「所有人」'; }
-  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId(), nick: getNick() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
+  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId(), fp: getFp(), nick: getNick() || $('nick').value.trim() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
   paint();
 }
 refresh(); setInterval(refresh, 10000); setInterval(paint, 1000);
