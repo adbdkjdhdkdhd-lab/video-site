@@ -69,7 +69,7 @@
         <div class="stat">
           <div><b id="sQ">0</b><span class="muted">待播</span></div>
           <div><b id="sP">--:--</b><span class="muted">剩餘播放</span></div>
-          <div><b>10 分</b><span class="muted">每人冷卻</span></div>
+          <div><b id="sCd">-</b><span class="muted">每人冷卻</span></div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center">
           <h3>待播清單</h3><button class="btn red s" id="bClear">清空</button>
@@ -188,14 +188,15 @@ function render() {
   $('bPvMute').textContent = (pvMuted ? '🔇' : '🔊') + ' 預覽靜音：' + (pvMuted ? '開' : '關');
 
   const playing = !!c.current;
-  const left = playing ? state.maxPlayMs - (nowS() - c.startedAt) : 0;
+  const left = playing && state.maxPlayMs > 0 ? state.maxPlayMs - (nowS() - c.startedAt) : 0;
   $('sQ').textContent = state.queue.length;
-  $('sP').textContent = playing ? mmss(left) : '--:--';
+  $('sP').textContent = playing ? (state.maxPlayMs > 0 ? mmss(left) : '不限時') : '--:--';
+  $('sCd').textContent = state.cooldownMs > 0 ? Math.round(state.cooldownMs / 60000) + ' 分' : '不限';
   const bw = $('barWrap'), bi = $('barI');
-  if (playing) { bw.className = 'bar'; bi.style.width = Math.min(100, (1 - left / state.maxPlayMs) * 100) + '%';
-    $('status').innerHTML = '<span class="tag">● 播放中</span> <span class="muted">時間到自動停止；該投稿者 10 分鐘後才能再投稿</span>'; }
+  if (playing) { bw.className = 'bar'; bi.style.width = state.maxPlayMs > 0 ? Math.min(100, (1 - left / state.maxPlayMs) * 100) + '%' : '0%';
+    $('status').innerHTML = '<span class="tag">● 播放中</span> <span class="muted">' + (state.maxPlayMs > 0 ? '時間到會自動停止' : '不限時，播完或按「停止播放」才會結束') + '</span>'; }
   else { bw.className = 'bar'; bi.style.width = '0%';
-    $('status').innerHTML = '<span class="tag">✅ 可以播放</span> <span class="muted">單部最長 5 分鐘；每人每 10 分鐘只能播一次</span>'; }
+    $('status').innerHTML = '<span class="tag">✅ 可以播放</span> <span class="muted">' + (state.maxPlayMs > 0 ? '單部最長 ' + Math.round(state.maxPlayMs / 60000) + ' 分鐘' : '目前不限時間、不限次數') + '</span>'; }
 
   const ps = playerState();
   $('pl').innerHTML = ps === 2 ? '📺 播放頁：<b style="color:var(--ok)">已連線</b>'
@@ -231,7 +232,7 @@ $('bFollow').onclick = () => { previewId = null; render(); };
 $('bPvMute').onclick = () => { pvMuted = !pvMuted; render(); };
 $('bBlack').onclick = () => act({ action: 'setControl', black: !state.control.black });
 $('bMute').onclick = () => act({ action: 'setControl', mute: !state.control.mute });
-$('bStop').onclick = () => { if (confirm('停止目前影片？該投稿者需等 10 分鐘才能再投稿。')) act({ action: 'stop' }); };
+$('bStop').onclick = () => { if (confirm('停止目前影片？')) act({ action: 'stop' }); };
 $('bClear').onclick = () => { if (confirm('確定清空所有影片？')) act({ action: 'clear' }); };
 $('bOut').onclick = logout;
 $('loginBtn').onclick = () => { pw = $('pw').value; login(); };

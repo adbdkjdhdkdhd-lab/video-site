@@ -1,4 +1,4 @@
-const API = window.APP_CONFIG.API_URL;
+const API = String((window.APP_CONFIG && window.APP_CONFIG.API_URL) || '').trim();
 
 function parseVideo(u) {
   u = (u || '').trim();

@@ -29,7 +29,7 @@ ul.rules{margin:10px 0 0;padding-left:18px;color:var(--mut);font-size:13px;line-
   <ul class="rules">
     <li>YouTube 影片必須「允許嵌入」，否則無法播放</li>
     <li>支援 YouTube（含 Shorts、直播）、mp4 / webm 直連</li>
-    <li>單部最長播放 5 分鐘；<b>每人每 10 分鐘只能播一次</b>（同時也只能有一部在排隊）</li>
+    <li id="rule"></li>
     <li>禁止政治、色情、暴力等不當內容，管理員可隨時黑屏或靜音</li>
   </ul>
 </div>
@@ -68,8 +68,11 @@ function paint() {
   const c = st.control, now = Date.now() + offset;
   const cur = st.queue.find(i => i.id === c.current);
   const dot = $('dot'); dot.className = 'dot';
-  if (cur) { dot.classList.add('on'); $('liveT').textContent = '正在播放：' + (cur.title || '影片'); $('liveS').textContent = '剩餘約 ' + mmss(st.maxPlayMs - (now - c.startedAt)) + '　｜　待播 ' + st.queue.length + ' 部'; }
+  if (cur) { dot.classList.add('on'); $('liveT').textContent = '正在播放：' + (cur.title || '影片'); $('liveS').textContent = (st.maxPlayMs > 0 ? '剩餘約 ' + mmss(st.maxPlayMs - (now - c.startedAt)) + '　｜　' : '') + '待播 ' + st.queue.length + ' 部'; }
   else { $('liveT').textContent = '目前沒有播放'; $('liveS').textContent = '待播 ' + st.queue.length + ' 部'; }
+  const r1 = st.maxPlayMs > 0 ? '單部最長播放 ' + Math.round(st.maxPlayMs / 60000) + ' 分鐘' : '播放時間不限';
+  const r2 = st.cooldownMs > 0 ? '；<b>每人每 ' + Math.round(st.cooldownMs / 60000) + ' 分鐘只能播一次</b>' : '；投稿次數不限';
+  $('rule').innerHTML = r1 + r2;
   const w = me.wait - (Date.now() - me.at), m = $('meS'), btn = $('go');
   if (w > 0) { m.innerHTML = '⏳ 你的冷卻中：<b>' + mmss(w) + '</b> 後可再投稿'; m.style.color = 'var(--warn)'; btn.disabled = true; }
   else if (me.pending) { m.textContent = '🎞 你的影片正在排隊或播放中'; m.style.color = 'var(--ok)'; btn.disabled = true; }
