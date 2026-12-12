@@ -1,40 +1,87 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>投稿影片</title>
+<title>投稿影片</title><link rel="stylesheet" href="style.css">
 <style>
-body{margin:0;font-family:system-ui,"Noto Sans TC",sans-serif;background:#12131a;color:#eee;display:flex;justify-content:center;padding:24px}
-.box{width:100%;max-width:560px}
-h1{font-size:22px}
-input{width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #444;background:#1c1e29;color:#fff;font-size:16px}
-button{margin-top:12px;padding:12px 20px;border:0;border-radius:8px;background:#6c5ce7;color:#fff;font-size:16px;cursor:pointer}
-button:disabled{opacity:.5}
-#msg{margin-top:12px;min-height:24px}
-.ok{color:#55efc4}.err{color:#ff7675}
-small{color:#999}
-</style></head><body><div class="box">
-<h1>🎬 貼上影片連結</h1>
-<input id="url" placeholder="貼上 YouTube 或 .mp4 連結" autocomplete="off">
-<button id="go">送出</button>
-<div id="msg"></div>
-<small>支援：YouTube（含 Shorts、直播）、mp4 / webm 直連。投稿後需經管理員審核才會播放。</small>
+.box{max-width:620px;margin:auto}
+#live{display:flex;gap:12px;align-items:center}
+#live .dot{width:12px;height:12px;border-radius:50%;background:var(--mut);flex:none}
+#live .dot.on{background:var(--ok);box-shadow:0 0 0 6px rgba(46,229,157,.2)}
+#live .dot.cd{background:var(--warn);box-shadow:0 0 0 6px rgba(255,176,32,.2)}
+#pv{display:none;margin-top:14px;gap:12px;align-items:center}
+#pv img{width:140px;height:79px;object-fit:cover;border-radius:10px;background:#000}
+#msg{margin-top:12px;min-height:22px}
+.okc{color:var(--ok)}.errc{color:var(--bad)}
+ul.rules{margin:10px 0 0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.8}
+</style></head><body><div class="wrap box">
+<div class="brand"><div class="logo">🎬</div><h1>影片投稿<small>貼上連結，等管理員審核後播放</small></h1></div>
+
+<div class="card" id="live" style="margin-bottom:14px">
+  <span class="dot" id="dot"></span>
+  <div><b id="liveT">連線中…</b><div class="muted" id="liveS"></div><div id="meS" style="margin-top:4px;font-size:13px"></div></div>
+</div>
+
+<div class="card">
+  <input type="url" id="url" placeholder="貼上 YouTube 或 .mp4 連結" autocomplete="off">
+  <div id="pv"><img id="pvImg" alt=""><div><b id="pvT"></b><div class="muted">預覽</div></div></div>
+  <button class="btn" id="go" style="margin-top:14px">🚀 送出投稿</button>
+  <div id="msg"></div>
+  <ul class="rules">
+    <li>YouTube 影片必須「允許嵌入」，否則無法播放</li>
+    <li>支援 YouTube（含 Shorts、直播）、mp4 / webm 直連</li>
+    <li>單部最長播放 5 分鐘；<b>每人每 10 分鐘只能播一次</b>（同時也只能有一部在排隊）</li>
+    <li>禁止政治、色情、暴力等不當內容，管理員可隨時黑屏或靜音</li>
+  </ul>
+</div>
 </div>
 <script src="config.js"></script><script src="common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+let offset = 0, st = null;
+$('url').addEventListener('input', () => {
+  const u = $('url').value.trim(), p = parseVideo(u);
+  if (!p) { $('pv').style.display = 'none'; return; }
+  $('pv').style.display = 'flex'; $('pvImg').src = thumbUrl(u) || ''; $('pvT').textContent = p.type === 'yt' ? 'YouTube 影片' : '影片檔案';
+  if (p.type === 'yt') fetchTitle(u).then(t => { if (t && $('url').value.trim() === u) $('pvT').textContent = t; });
+});
 $('go').onclick = async () => {
   const url = $('url').value.trim(), msg = $('msg');
   msg.className = '';
-  if (!parseVideo(url)) { msg.className = 'err'; msg.textContent = '不支援這個連結，請貼 YouTube 或 mp4 連結'; return; }
-  if (url.length > 250) { msg.className = 'err'; msg.textContent = '連結太長'; return; }
-  $('go').disabled = true; msg.textContent = '送出中…';
+  if (!parseVideo(url)) { msg.className = 'errc'; msg.textContent = '不支援這個連結，請貼 YouTube 或 mp4 連結'; return; }
+  if (url.length > 250) { msg.className = 'errc'; msg.textContent = '連結太長'; return; }
+  $('go').disabled = true; msg.textContent = '檢查影片中…';
+  if (!(await embeddable(url))) { msg.className = 'errc'; msg.textContent = '這部影片不允許嵌入播放（影片擁有者關閉了），請換一部'; $('go').disabled = false; return; }
+  msg.textContent = '送出中…';
   try {
     const title = await fetchTitle(url);
-    const r = await apiPost({ action: 'add', url, title });
-    if (r.ok) { msg.className = 'ok'; msg.textContent = '已送出，等待管理員播放 ✅'; $('url').value = ''; }
-    else { msg.className = 'err'; msg.textContent = r.error === 'full' ? '待播清單已滿，請稍後再試' : r.error === 'dup' ? '這部已經在清單中' : '送出失敗'; }
-  } catch (e) { msg.className = 'err'; msg.textContent = '連線失敗，請稍後再試'; }
+    const r = await apiPost({ action: 'add', url, title, by: getClientId() });
+    if (r.ok) { msg.className = 'okc'; msg.textContent = '✅ 已送出，等待管理員播放'; $('url').value = ''; $('pv').style.display = 'none'; refresh(); }
+    else { msg.className = 'errc'; msg.textContent = r.error === 'cooldown' ? '你還在冷卻中，' + mmss(r.wait) + ' 後才能再投稿' : r.error === 'pending' ? '你已經有一部影片在排隊或播放中' : r.error === 'full' ? '待播清單已滿，請稍後再試' : r.error === 'dup' ? '這部已經在清單中' : '送出失敗'; }
+  } catch (e) { msg.className = 'errc'; msg.textContent = '連線失敗，請稍後再試'; }
   $('go').disabled = false;
 };
 $('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
+
+let me = { wait: 0, pending: false, at: 0 };
+function paint() {
+  if (!st) return;
+  const c = st.control, now = Date.now() + offset;
+  const cur = st.queue.find(i => i.id === c.current);
+  const dot = $('dot'); dot.className = 'dot';
+  if (cur) { dot.classList.add('on'); $('liveT').textContent = '正在播放：' + (cur.title || '影片'); $('liveS').textContent = '剩餘約 ' + mmss(st.maxPlayMs - (now - c.startedAt)) + '　｜　待播 ' + st.queue.length + ' 部'; }
+  else { $('liveT').textContent = '目前沒有播放'; $('liveS').textContent = '待播 ' + st.queue.length + ' 部'; }
+  const w = me.wait - (Date.now() - me.at), m = $('meS'), btn = $('go');
+  if (w > 0) { m.innerHTML = '⏳ 你的冷卻中：<b>' + mmss(w) + '</b> 後可再投稿'; m.style.color = 'var(--warn)'; btn.disabled = true; }
+  else if (me.pending) { m.textContent = '🎞 你的影片正在排隊或播放中'; m.style.color = 'var(--ok)'; btn.disabled = true; }
+  else { m.textContent = '✅ 你現在可以投稿'; m.style.color = 'var(--ok)'; btn.disabled = false; }
+}
+async function refresh() {
+  try {
+    st = await apiGet(); offset = st.now - Date.now();
+    const r = await apiPost({ action: 'me', by: getClientId() });
+    if (r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() };
+    paint();
+  } catch (e) {}
+}
+refresh(); setInterval(refresh, 5000); setInterval(paint, 1000);
 </script></body></html>

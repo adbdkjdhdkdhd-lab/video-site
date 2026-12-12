@@ -31,3 +31,41 @@ async function fetchTitle(url) {
     return (j.title || '').slice(0, 60);
   } catch (e) { return ''; }
 }
+
+function mmss(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function thumbUrl(url) {
+  const p = parseVideo(url);
+  return p && p.type === 'yt' ? 'https://i.ytimg.com/vi/' + p.id + '/mqdefault.jpg' : '';
+}
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function getClientId() {
+  try {
+    let id = localStorage.getItem('vid');
+    if (!id) {
+      id = 'v' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      localStorage.setItem('vid', id);
+    }
+    return id;
+  } catch (e) { return 'v' + Math.random().toString(36).slice(2, 12); }
+}
+
+async function embeddable(url) {
+  const p = parseVideo(url);
+  if (!p || p.type !== 'yt') return true;
+  try {
+    const c = new AbortController(); setTimeout(() => c.abort(), 4000);
+    const r = await fetch('https://noembed.com/embed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + p.id), { signal: c.signal });
+    const j = await r.json();
+    if (j.error && /40[13]|not allowed|embed|private|unavailable/i.test(String(j.error))) return false;
+    return true;
+  } catch (e) { return true; }
+}
