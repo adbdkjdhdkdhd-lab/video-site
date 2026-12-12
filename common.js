@@ -69,3 +69,21 @@ async function embeddable(url) {
     return true;
   } catch (e) { return true; }
 }
+
+// 若是直接用本機檔案(file://)開啟，YouTube 會報錯 153，先提醒
+document.addEventListener('DOMContentLoaded', () => {
+  if (location.protocol !== 'file:') return;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#ff5c7a;color:#fff;padding:10px 14px;font:600 14px system-ui,sans-serif;text-align:center';
+  d.textContent = '⚠ 你正在用本機檔案開啟，YouTube 會顯示錯誤 153。請改用 GitHub Pages 的 https 網址開啟。';
+  document.body.appendChild(d);
+});
+
+// LINE / FB / IG 等內建瀏覽器常不送來源資訊，YouTube 會出錯誤 153
+document.addEventListener('DOMContentLoaded', () => {
+  if (!/Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent)) return;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#ffb020;color:#311;padding:10px 14px;font:600 14px system-ui,sans-serif;text-align:center';
+  d.textContent = '⚠ 偵測到內建瀏覽器，影片可能無法播放（錯誤 153）。請點右上角選單「用瀏覽器開啟」。';
+  document.body.appendChild(d);
+});

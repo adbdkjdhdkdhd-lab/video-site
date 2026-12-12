@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>播放診斷</title><link rel="stylesheet" href="style.css">
+<style>.row{display:flex;gap:14px;flex-wrap:wrap}.box{flex:1;min-width:280px}.v{aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.v iframe{width:100%;height:100%;border:0}
+pre{white-space:pre-wrap;word-break:break-all;color:var(--mut);font-size:13px}.res{margin-top:8px;font-weight:700}</style>
+</head><body><div class="wrap">
+<div class="brand"><div class="logo">🩺</div><h1>播放診斷<small>用一支一定可嵌入的影片測試，找出 153 的原因</small></h1></div>
+<div class="card"><pre id="env"></pre></div>
+<div class="row" style="margin-top:14px">
+  <div class="card box"><b>測試 A：標準 YouTube</b><div class="v" id="a"></div><div class="res" id="ra">測試中…</div></div>
+  <div class="card box"><b>測試 B：youtube-nocookie</b><div class="v" id="b"></div><div class="res" id="rb">測試中…</div></div>
+</div>
+<div class="card" style="margin-top:14px"><b>怎麼看結果</b>
+<pre>• A、B 都顯示「✅ 正常」→ 你的環境沒問題，153 只出在某些特定影片，把那部影片的網址給我。
+• A 失敗、B 正常 → 播放頁會自動改用 B，請更新檔案。
+• A、B 都顯示 153 → 瀏覽器或網路把來源資訊(Referer)擋掉了，請看上方「環境」並改用 Chrome／Safari 本體開啟、停用隱私或廣告外掛、不要用 LINE／FB 內建瀏覽器。</pre></div>
+</div>
+<script src="common.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const ID = 'jNQXAC9IVRw';
+const ua = navigator.userAgent;
+const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger|MQQBrowser|; wv\)/i.test(ua);
+document.getElementById('env').textContent =
+  '網址：' + location.href + '\\n協定：' + location.protocol + '（需要是 https:）\\n來源(origin)：' + location.origin +
+  '\\n內建瀏覽器(LINE/FB/IG/WebView)：' + (inApp ? '是 ⚠ 這類瀏覽器常常不送來源資訊' : '否') + '\\nUser-Agent：' + ua;
+function mk(boxId, host, resId) {
+  const f = document.createElement('iframe');
+  f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.allow = 'autoplay; encrypted-media; fullscreen';
+  f.src = host + '/embed/' + ID + '?enablejsapi=1&rel=0&origin=' + encodeURIComponent(location.origin);
+  document.getElementById(boxId).appendChild(f);
+  const r = document.getElementById(resId);
+  new YT.Player(f, { events: {
+    onReady: () => { r.textContent = '✅ 正常'; r.style.color = 'var(--ok)'; },
+    onError: e => { r.textContent = '❌ 錯誤 ' + e.data; r.style.color = 'var(--bad)'; }
+  }});
+}
+window.onYouTubeIframeAPIReady = () => { mk('a', 'https://www.youtube.com', 'ra'); mk('b', 'https://www.youtube-nocookie.com', 'rb'); };
+</script></body></html>

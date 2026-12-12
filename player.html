@@ -33,11 +33,33 @@ function applyControl() {
   } catch (e) {}
 }
 function ended() { apiPost({ action: 'ended', id: curId }).catch(() => {}); }
+function showMsg(t) { $('stage').innerHTML = ''; yt = null; vid = null; $('idle').style.display = 'flex'; $('idle').style.textAlign = 'center'; $('idle').style.padding = '24px'; $('idle').textContent = t; }
+function configErr() {   // 錯誤 153：環境問題，不是影片問題，不略過影片、不計冷卻
+  showMsg('⚠ YouTube 播放器設定錯誤（153）。請用 https 網址（GitHub Pages）在瀏覽器開啟本頁，不要用本機檔案或 OBS 內建瀏覽器。');
+}
 function failed() {
-  $('idle').style.display = 'flex'; $('idle').textContent = '⚠ 這部影片無法嵌入播放，已自動略過';
+  showMsg('⚠ 這部影片無法嵌入播放，已自動略過');
   apiPost({ action: 'fail', id: curId }).catch(() => {});
 }
 
+function startYT(p, mode) {   // mode 0: youtube.com；mode 1: youtube-nocookie.com（0 出現 153 時自動改試）
+  $('stage').innerHTML = ''; yt = null; kind = 'yt';
+  const f = document.createElement('iframe');
+  f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.allow = 'autoplay; encrypted-media; fullscreen';
+  f.setAttribute('allowfullscreen', '');
+  const host = mode === 1 ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
+  const org = /^https?:/.test(location.protocol) ? '&origin=' + encodeURIComponent(location.origin) : '';
+  f.src = host + '/embed/' + p.id + '?enablejsapi=1&autoplay=1&rel=0&playsinline=1' + org;
+  $('stage').appendChild(f);
+  yt = new YT.Player(f, {
+    events: {
+      onReady: e => { applyControl(); try { e.target.playVideo(); } catch (x) {} },
+      onStateChange: e => { if (e.data === 0) ended(); },
+      onError: e => { if (e.data === 153) { if (mode === 0) startYT(p, 1); else configErr(); } else failed(); }
+    }
+  });
+}
 function sync() {
   if (!state || !started) return;
   const c = state.control;
@@ -52,20 +74,7 @@ function sync() {
       if (p && p.type === 'yt') {
         if (!ytReady) { curId = null; return; }
         kind = 'yt';
-        const f = document.createElement('iframe');
-        f.referrerPolicy = 'strict-origin-when-cross-origin';
-        f.allow = 'autoplay; encrypted-media; fullscreen';
-        f.setAttribute('allowfullscreen', '');
-        const org = /^https?:/.test(location.protocol) ? '&origin=' + encodeURIComponent(location.origin) : '';
-        f.src = 'https://www.youtube.com/embed/' + p.id + '?enablejsapi=1&autoplay=1&rel=0&playsinline=1' + org;
-        $('stage').appendChild(f);
-        yt = new YT.Player(f, {
-          events: {
-            onReady: e => { applyControl(); try { e.target.playVideo(); } catch (x) {} },
-            onStateChange: e => { if (e.data === 0) ended(); },
-            onError: () => failed()
-          }
-        });
+        startYT(p, 0);
       } else if (p && p.type === 'file') {
         kind = 'file';
         vid = document.createElement('video'); vid.src = p.src; vid.autoplay = true; vid.controls = false; vid.playsInline = true;
