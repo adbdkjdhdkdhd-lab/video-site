@@ -21,7 +21,9 @@ const $ = id => document.getElementById(id);
 let state = null, offset = 0, curId = null, yt = null, ytReady = false, vid = null, started = false, kind = null;
 
 window.onYouTubeIframeAPIReady = () => { ytReady = true; sync(); };
-$('gate').onclick = () => { started = true; $('gate').style.display = 'none'; sync(); };
+$('gate').onclick = () => { started = true; $('gate').style.display = 'none'; sync(); hb(); };
+function hb() { apiPost({ action: 'hb', started }).catch(() => {}); }
+hb(); setInterval(hb, 5000);
 
 function applyControl() {
   const c = state.control;
@@ -42,13 +44,13 @@ function failed() {
   apiPost({ action: 'fail', id: curId }).catch(() => {});
 }
 
-function startYT(p, mode) {   // mode 0: youtube.com；mode 1: youtube-nocookie.com（0 出現 153 時自動改試）
+function startYT(p, mode) {   // mode 0: youtube-nocookie.com（預設）；mode 1: youtube.com（0 出現 153 時自動改試）
   $('stage').innerHTML = ''; yt = null; kind = 'yt';
   const f = document.createElement('iframe');
   f.referrerPolicy = 'strict-origin-when-cross-origin';
   f.allow = 'autoplay; encrypted-media; fullscreen';
   f.setAttribute('allowfullscreen', '');
-  const host = mode === 1 ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
+  const host = mode === 0 ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
   const org = /^https?:/.test(location.protocol) ? '&origin=' + encodeURIComponent(location.origin) : '';
   f.src = host + '/embed/' + p.id + '?enablejsapi=1&autoplay=1&rel=0&playsinline=1' + org;
   $('stage').appendChild(f);
