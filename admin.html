@@ -91,15 +91,29 @@ async function act(body) {
   const r = await apiPost({ ...body, password: pw });
   if (r.state) setState(r.state);
   if (!r.ok) {
-    if (r.error === 'auth') logout();
+    if (r.error === 'auth' || r.error === 'nopw') logout();
     else if (r.error === 'busy') toast('目前有影片正在播放，請先停止或等它結束');
   }
   return r;
 }
 async function login() {
-  $('err').textContent = '';
-  const r = await apiPost({ action: 'auth', password: pw });
-  if (!r.ok) { $('err').textContent = '密碼錯誤'; pw = ''; sessionStorage.removeItem('adm'); return; }
+  const er = $('err'); er.textContent = '';
+  if (!API || !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(API)) {
+    er.textContent = '❌ config.js 的網址還沒設定好（要換成 https://script.google.com/macros/s/……/exec 的網址）'; return;
+  }
+  pw = pw.trim();
+  er.textContent = '登入中…';
+  let r;
+  try { r = await apiPost({ action: 'auth', password: pw }); }
+  catch (e) { er.textContent = '❌ 連不上後端：請確認 Apps Script 部署時「誰可以存取」選「所有人」，且 config.js 用的是最新部署的網址'; return; }
+  if (!r || !r.ok) {
+    sessionStorage.removeItem('adm'); pw = '';
+    er.textContent = !r ? '❌ 後端沒有回應' :
+      r.error === 'auth' ? '❌ 密碼錯誤（請對照 Apps Script 指令碼屬性 ADMIN_PASSWORD，不要有空格）' :
+      r.error === 'nopw' ? '❌ 後端還沒設定密碼：到 Apps Script「專案設定 → 指令碼屬性」新增 ADMIN_PASSWORD，然後重新部署新版本' :
+      '❌ 後端是舊版程式：請把新的 Code.gs 貼上後，「部署 → 管理部署作業 → 編輯 → 新版本」重新部署';
+    return;
+  }
   sessionStorage.setItem('adm', pw);
   $('login').style.display = 'none'; $('panel').style.display = '';
   setState(r.state);
