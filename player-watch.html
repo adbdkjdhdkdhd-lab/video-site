@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>即時觀看</title><link rel="stylesheet" href="overlay.css">
+<style>
+body{display:grid;place-items:center}
+.watch{flex-direction:column;align-items:stretch;gap:.6rem;padding:1rem 1.8rem 1rem 1.4rem;min-width:18rem}
+.live{display:inline-flex;align-items:center;gap:.5rem;font-weight:800;letter-spacing:.2em;font-size:.95rem;color:#ff6b86}
+.live .dot{width:.8rem;height:.8rem;border-radius:50%;background:var(--bad);animation:ping 1.6s ease-out infinite}
+.live.off{color:#9aa3d6}.live.off .dot{background:#7d85b8;animation:none}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(255,77,109,.7)}100%{box-shadow:0 0 0 .9rem rgba(255,77,109,0)}}
+.cols{display:flex;gap:2rem;align-items:flex-end}
+.col .big{font-size:3.8rem}
+.col .lbl{font-size:.9rem;color:#9aa3d6;letter-spacing:.12em;margin-top:.2rem}
+.sub{font-size:.85rem;color:#b9c3ff;max-width:24rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plus{right:1rem;top:.6rem}
+</style></head><body>
+<div class="panel watch" id="box" style="visibility:hidden">
+  <div class="live" id="live"><i class="dot"></i><span id="lt">LIVE</span></div>
+  <div class="cols" id="cols"></div>
+  <div class="sub" id="ttl"></div>
+  <div class="plus" id="plus"></div>
+</div>
+<div class="status" id="st"></div>
+<script src="config.js"></script><script src="common.js"></script><script src="overlay.js"></script>
+<script>
+// ?show=yt（預設，YouTube 同時觀看）、site（本網站在線）、yt,site（兩個一起）
+const SHOW = (Q.get('show') || 'yt').split(',');
+const defs = { yt: { id: 'cy', label: Q.get('label') || '人正在觀看' }, site: { id: 'cs', label: '人在網站互動' } };
+$('cols').innerHTML = SHOW.filter(k => defs[k]).map(k => '<div class="col"><div class="num big" id="' + defs[k].id + '">—</div><div class="lbl">' + defs[k].label + '</div></div>').join('');
+const last = {};
+function setNum(id, v) {
+  const el = $(id); if (!el) return;
+  if (v === null || v === undefined) { el.textContent = '—'; return; }
+  if (last[id] === undefined) el.textContent = fmtN(v);
+  else if (last[id] !== v) { tween(el, last[id], v, 900); if (id === 'cy') popDelta($('plus'), v - last[id]); }
+  last[id] = v;
+}
+poll(async () => {
+  const r = await apiGet('a=ywatch');
+  const needYt = SHOW.includes('yt');
+  if (!r.ok && needYt) { showStatus(yErrText(r.error, r.msg)); if (!SHOW.includes('site')) return; } else showStatus('');
+  $('box').style.visibility = 'visible';
+  if (r.ok) {
+    const L = $('live');
+    L.classList.toggle('off', !r.live);
+    $('lt').textContent = r.live ? 'LIVE' : r.ended ? '直播已結束' : '尚未開始';
+    $('ttl').textContent = Q.get('title') || r.title;
+    setNum('cy', r.live ? r.viewers : (r.ended ? null : 0));
+  }
+  setNum('cs', typeof r.site === 'number' ? r.site : null);
+}, 10000);
+</script></body></html>

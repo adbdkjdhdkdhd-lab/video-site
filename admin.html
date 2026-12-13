@@ -112,6 +112,31 @@
           <button class="btn ok" id="bLive">📡 發布直播連結</button>
           <button class="btn gray" id="bLiveOff">關閉直播連結</button>
         </div>
+
+        <div class="sec">
+          <h3>📊 YouTube 即時資料（API v3）</h3>
+          <div class="muted">金鑰只存在 Google 後端，網頁與 GitHub 都看不到。用於：即時訂閱、即時觀看、YouTube 聊天室。</div>
+          <div class="fg" style="grid-template-columns:1fr">
+            <div><label>API 金鑰 <b id="yKeyState" style="color:var(--mut)"></b></label><input type="password" id="yKey" placeholder="貼上 YouTube Data API v3 金鑰（留空 = 不變更）" autocomplete="off"></div>
+            <div><label>你的頻道（@帳號、頻道網址，或 UC 開頭的頻道 ID）</label><input type="text" id="yChan" placeholder="@mychannel" maxlength="120"></div>
+            <div><label>YouTube 直播網址（即時觀看人數、聊天室用）</label><input type="text" id="yLive" placeholder="https://www.youtube.com/watch?v=…" maxlength="200"></div>
+          </div>
+          <div class="fg">
+            <div><label>聊天室更新秒數（5～120，越短越耗配額）</label><input type="number" id="yPoll" min="5" max="120" step="1"></div>
+            <div><label>訂閱目標人數（0 = 不顯示進度條）</label><input type="number" id="yGoal" min="0" step="1"></div>
+          </div>
+          <button class="btn ok" id="bYt">💾 儲存 YouTube 設定</button>
+          <button class="btn" id="bYtTest">🧪 測試連線</button>
+          <button class="btn gray s" id="bYtLive">用上方「直播連結」</button>
+          <button class="btn gray s" id="bYtClear">移除金鑰</button>
+          <pre id="yOut" style="white-space:pre-wrap;word-break:break-all;margin:8px 0 0;font:13px/1.6 system-ui,sans-serif;color:var(--mut)"></pre>
+        </div>
+
+        <div class="sec">
+          <h3>🎬 OBS 顯示頁面（瀏覽器來源，背景自動透明）</h3>
+          <div class="muted">在 OBS 新增「瀏覽器」來源，貼上網址並填入建議大小。想先在瀏覽器預覽就按「預覽」（會加上深色背景）。</div>
+          <div id="obsList" style="margin-top:8px"></div>
+        </div>
       </div>
     </div>
 
@@ -157,6 +182,8 @@ function fillSettings() {
   $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending; $('sQueue').value = S.maxQueue || 50; $('sStrict').checked = S.strict !== false; $('sIp').checked = S.ipOn !== false;
   $('sMsg').value = S.closedMsg || ''; $('lUrl').value = (S.live && S.live.url) || ''; $('lTitle').value = (S.live && S.live.title) || '';
   $('iReact').checked = S.reactOn !== false; $('iDm').checked = S.dmOn !== false; $('iBad').value = S.badWords || ''; $('nText').value = S.notice || '';
+  const Y = S.yt || {}; $('yChan').value = Y.channel || ''; $('yLive').value = Y.liveUrl || ''; $('yPoll').value = Y.pollSec || 10; $('yGoal').value = Y.goal || 0;
+  $('yKeyState').textContent = S.hasKey ? '（✅ 已儲存）' : '（尚未設定）';
   filled = true;
 }
 function playerState() {
@@ -366,6 +393,59 @@ $('bLiveOff').onclick = async () => {
   const r = await act({ action: 'setSettings', liveUrl: '', liveTitle: '' });
   if (r.ok) { $('lUrl').value = ''; $('lTitle').value = ''; toast('已關閉直播連結'); }
 };
+
+// ---------- YouTube 即時資料（API v3）----------
+const Y_ERR = {
+  nokey: '尚未設定 API 金鑰', nochannel: '尚未填頻道', nolive: '尚未填 YouTube 直播網址', nochat: '找不到進行中的聊天室（直播還沒開始、已結束，或關閉了聊天室）',
+  channel_not_found: '找不到這個頻道，請檢查 @帳號或 ID', video_not_found: '找不到這支影片，請檢查直播網址',
+  keyInvalid: 'API 金鑰無效', badRequest: 'API 金鑰或參數有誤', quotaExceeded: '今日 API 配額用完（太平洋時間午夜重置）',
+  accessNotConfigured: 'Google Cloud 尚未啟用「YouTube Data API v3」', forbidden: '金鑰被拒絕：請確認已啟用 YouTube Data API v3，且金鑰沒有限制「網站來源」',
+  ipRefererBlocked: '金鑰限制了網站來源，請改成「不限制」或只限制 API', liveChatDisabled: '這場直播關閉了聊天室', liveChatEnded: '聊天室已結束', fetch: '後端連不上 YouTube'
+};
+const yErr = (e, m) => '❌ ' + (Y_ERR[e] || ('錯誤：' + e + (m ? '（' + m + '）' : '')));
+$('bYt').onclick = async () => {
+  const body = { action: 'setYt', channel: $('yChan').value, liveUrl: $('yLive').value, pollSec: $('yPoll').value, goal: $('yGoal').value };
+  const k = $('yKey').value.trim(); if (k) body.apiKey = k;
+  const r = await act(body);
+  if (r.ok) { $('yKey').value = ''; fillSettings(); toast('✅ YouTube 設定已儲存'); }
+};
+$('bYtClear').onclick = async () => {
+  if (!confirm('移除已儲存的 API 金鑰？（即時訂閱、觀看、聊天室會停止更新）')) return;
+  const r = await act({ action: 'setYt', clearKey: true });
+  if (r.ok) { fillSettings(); toast('已移除金鑰'); }
+};
+$('bYtLive').onclick = () => {
+  const u = $('lUrl').value.trim();
+  if (!/youtu/i.test(u)) { toast('上方「直播連結」不是 YouTube 網址'); return; }
+  $('yLive').value = u; toast('已帶入，記得按「儲存 YouTube 設定」');
+};
+$('bYtTest').onclick = async () => {
+  const out = $('yOut'); out.textContent = '測試中…（第一次可能要 5～10 秒）';
+  const r = await act({ action: 'ytTest' });
+  if (!r.ok) { out.textContent = '❌ 測試失敗，請確認 Code.gs 已重新部署最新版本'; return; }
+  const L = [];
+  L.push(r.subs.ok ? '✅ 頻道：' + r.subs.title + '，訂閱 ' + (r.subs.hidden ? '（已隱藏）' : Number(r.subs.subs).toLocaleString()) : '訂閱　' + yErr(r.subs.error, r.subs.msg));
+  L.push(r.watch.ok ? '✅ 直播：' + r.watch.title + '　' + (r.watch.live ? '直播中，同時觀看 ' + (r.watch.viewers == null ? '（未提供）' : r.watch.viewers) : r.watch.ended ? '已結束' : '尚未開始') : '直播　' + yErr(r.watch.error, r.watch.msg));
+  L.push(r.chat.ok ? '✅ 聊天室：已連線' : '聊天室　' + yErr(r.chat.error, r.chat.msg));
+  out.textContent = L.join('\n');
+};
+// ---------- OBS 顯示頁面連結 ----------
+const OBS = [
+  ['player-sub.html', '即時訂閱', '600 × 260'], ['player-watch.html', '即時觀看（加 ?show=yt,site 可同時顯示網站在線人數）', '600 × 220'],
+  ['player-yt-comment.html', 'YouTube 即時聊天室', '520 × 720'], ['player-comment.html', '投稿聊天室（彈幕＋表情）', '520 × 720'], ['player.html?auto=1', '影片播放畫面', '1280 × 720']
+];
+$('obsList').innerHTML = OBS.map((o, i) => {
+  const u = new URL(o[0], location.href).href;
+  return '<div style="margin-bottom:10px"><div style="font-size:13px"><b>' + esc(o[1].split('（')[0]) + '</b> <span class="muted">建議大小 ' + o[2] + (o[1].includes('（') ? '　（' + esc(o[1].split('（')[1]) : '') + '</span></div>' +
+    '<div style="display:flex;gap:6px;margin-top:4px"><input type="text" readonly value="' + esc(u) + '" onclick="this.select()" style="flex:1;min-width:0;font-size:12px;padding:8px 10px">' +
+    '<button class="btn gray s" data-copy="' + esc(u) + '">複製</button>' +
+    (i < 4 ? '<a class="btn gray s" href="' + esc(u + (u.includes('?') ? '&' : '?') + 'bg=1') + '" target="_blank" style="text-decoration:none">預覽</a>' : '') + '</div></div>';
+}).join('');
+$('obsList').addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const t = b.dataset.copy;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('已複製網址'), () => { toast('請長按/選取網址手動複製'); });
+});
 // ---------- 人員管理 ----------
 const nkc = n => String(n || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '').slice(0, 20);
 function leftMs(v) { return Math.max(0, v - (Date.now() - peopleAt)); }

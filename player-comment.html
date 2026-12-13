@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>投稿聊天室</title><link rel="stylesheet" href="overlay.css">
+<style>
+.chatlist{top:3.6rem}
+#tally{position:fixed;left:.6rem;right:.6rem;top:.6rem;display:flex;gap:.5rem;flex-wrap:wrap;z-index:5;min-height:2.4rem}
+.chip{display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .8rem;border-radius:99px;font-weight:800;font-size:1.05rem;background:rgba(10,11,24,.78);border:1px solid rgba(255,255,255,.14);animation:mIn .4s both}
+.chip.bump{animation:bump .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bump{50%{transform:scale(1.25)}}
+#fly{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:6}
+.rx{position:absolute;bottom:-4rem;font-size:3rem;line-height:1;animation:rxUp var(--d,3.6s) cubic-bezier(.25,.6,.4,1) forwards;filter:drop-shadow(0 .3rem .5rem rgba(0,0,0,.45))}
+@keyframes rxUp{0%{transform:translate(0,0) scale(.3);opacity:0}10%{opacity:1;transform:translate(0,-6vh) scale(1.15)}50%{transform:translate(var(--sx,24px),-45vh) scale(1)}100%{transform:translate(calc(var(--sx,24px) * -1),-95vh) scale(.85);opacity:0}}
+</style></head><body>
+<div id="tally"></div>
+<div class="chatlist" id="list"></div>
+<div id="fly"></div>
+<div class="status" id="st"></div>
+<script src="config.js"></script><script src="common.js"></script><script src="overlay.js"></script>
+<script>
+// 顯示「網站投稿頁」觀眾送出的彈幕（暱稱＋文字，含表情）與表情反應。
+// ?max=10 同時顯示幾則　?life=45 幾秒後淡出（0 = 不淡出）　?tally=0 隱藏上方表情統計　?fly=0 關閉飛出的表情
+const MAX = Math.min(40, Number(Q.get('max')) || 10), LIFE = Number(Q.get('life')) || 0;
+const list = $('list'), TALLY = Q.get('tally') !== '0', FLY = Q.get('fly') !== '0';
+let since = 'init', first = true, hist = [];
+function chat(ev) {
+  const d = document.createElement('div'); d.className = 'msg';
+  const nick = ev.nick || '匿名';
+  d.innerHTML = '<div class="pf ini" style="background:hsl(' + hueOf(nick) + ' 60% 45%)">' + esc(nick.slice(0, 1)) + '</div><div class="bx"><div class="nm" style="color:hsl(' + hueOf(nick) + ' 85% 75%)">' + esc(nick) + '</div><div class="tx ' + (EMO_ONLY.test(ev.text) ? 'big' : '') + '">' + esc(ev.text) + '</div></div>';
+  list.appendChild(d);
+  while (list.children.length > MAX) list.firstChild.remove();
+  if (LIFE > 0) setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 650); }, LIFE * 1000);
+}
+function fly(e, n) {
+  if (!FLY) return;
+  for (let i = 0; i < Math.min(6, n); i++) setTimeout(() => {
+    const s = document.createElement('span'); s.className = 'rx'; s.textContent = e;
+    s.style.left = (62 + Math.random() * 34) + '%'; s.style.setProperty('--sx', (Math.random() * 60 - 30) + 'px'); s.style.setProperty('--d', (3 + Math.random() * 1.8) + 's');
+    $('fly').appendChild(s); setTimeout(() => s.remove(), 5200);
+  }, i * 140);
+}
+let shown = {};
+function renderTally() {
+  if (!TALLY) return;
+  const now = Date.now(); hist = hist.filter(h => now - h.t < 60000);
+  const sum = {}; hist.forEach(h => { sum[h.e] = (sum[h.e] || 0) + h.n; });
+  const box = $('tally');
+  Object.keys(sum).sort((a, b) => sum[b] - sum[a]).forEach((e, i) => {
+    let c = box.querySelector('[data-e="' + e + '"]');
+    if (!c) { c = document.createElement('div'); c.className = 'chip'; c.dataset.e = e; box.appendChild(c); }
+    c.style.order = i;
+    if (shown[e] !== sum[e]) { c.textContent = e + ' ' + sum[e]; if (shown[e] !== undefined) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } shown[e] = sum[e]; }
+  });
+  box.querySelectorAll('.chip').forEach(c => { if (!sum[c.dataset.e]) { c.remove(); delete shown[c.dataset.e]; } });
+}
+setInterval(renderTally, 1000);
+poll(async () => {
+  const r = await apiGet('a=feed&since=' + since);
+  if (!r.ok) return;
+  showStatus('');
+  (r.feed || []).forEach((ev, i) => {
+    if (ev.k === 'd') setTimeout(() => chat(ev), i * 200);
+    else if (ev.k === 'r' && !first) { fly(ev.e, ev.n); hist.push({ t: Date.now(), e: ev.e, n: ev.n }); }
+  });
+  first = false; since = r.seq; renderTally();
+}, 2000);
+</script></body></html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>即時訂閱</title><link rel="stylesheet" href="overlay.css">
+<style>
+body{display:grid;place-items:center}
+.sub{min-width:22rem}
+.av{flex:none;width:5.2rem;height:5.2rem;border-radius:50%;object-fit:cover;background:#2b2f55;border:.2rem solid rgba(255,255,255,.18);box-shadow:0 0 0 .35rem rgba(124,108,255,.25);animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-.3rem)}}
+.meta{min-width:0}
+.ttl{font-size:1rem;font-weight:700;color:#b9c3ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20rem}
+.big{font-size:3.6rem;margin:.15rem 0}
+.lbl{font-size:.95rem;color:#9aa3d6;letter-spacing:.15em}
+.goal{position:absolute;left:1.1rem;right:1.1rem;bottom:-1.5rem}
+.gbar{height:.55rem;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.gbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--pri),var(--pri2));transition:width 1.2s cubic-bezier(.2,.8,.2,1);position:relative;overflow:hidden}
+.gbar i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:shine 2.4s linear infinite}
+@keyframes shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.gtxt{margin-top:.25rem;font-size:.78rem;text-align:right;color:#cfd6ff;text-shadow:0 .1rem .4rem #000}
+</style></head><body>
+<div class="panel sub" id="box" style="visibility:hidden">
+  <img class="av" id="av" alt="" referrerpolicy="no-referrer">
+  <div class="meta"><div class="ttl" id="ttl"></div><div class="num big" id="num">0</div><div class="lbl" id="lbl">位訂閱者</div></div>
+  <div class="plus" id="plus"></div>
+  <div class="goal" id="goal" style="display:none"><div class="gbar"><i id="gi"></i></div><div class="gtxt" id="gt"></div></div>
+</div>
+<div class="status" id="st"></div>
+<script src="config.js"></script><script src="common.js"></script><script src="overlay.js"></script>
+<script>
+let cur = null;
+poll(async () => {
+  const r = await apiGet('a=ysubs');
+  if (!r.ok) { showStatus(yErrText(r.error, r.msg)); return; }
+  showStatus('');
+  $('box').style.visibility = 'visible';
+  $('ttl').textContent = Q.get('title') || r.title;
+  if (r.thumb && $('av').getAttribute('src') !== r.thumb) $('av').src = r.thumb;
+  if (r.hidden) { $('num').textContent = '—'; $('lbl').textContent = '訂閱數已隱藏'; return; }
+  $('lbl').textContent = Q.get('label') || '位訂閱者';
+  if (cur === null) { cur = r.subs; $('num').textContent = fmtN(r.subs); }
+  else if (r.subs !== cur) { tween($('num'), cur, r.subs, 1400); popDelta($('plus'), r.subs - cur); cur = r.subs; }
+  const goal = Number(Q.get('goal')) || r.goal || 0;
+  $('goal').style.display = goal > 0 ? 'block' : 'none';
+  if (goal > 0) {
+    $('gi').style.width = Math.min(100, r.subs / goal * 100) + '%';
+    $('gt').textContent = '目標 ' + fmtN(goal) + '（' + Math.min(100, Math.floor(r.subs / goal * 100)) + '%）';
+  }
+}, 30000);
+</script></body></html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube 聊天室</title><link rel="stylesheet" href="overlay.css">
+</head><body>
+<div class="chatlist" id="list"></div>
+<div class="status" id="st"></div>
+<script src="config.js"></script><script src="common.js"></script><script src="overlay.js"></script>
+<script>
+// ?max=12 同時顯示幾則　?life=60 幾秒後淡出（0 = 不淡出）　?scale=1.2 放大　?bg=1 瀏覽器預覽
+const MAX = Math.min(40, Number(Q.get('max')) || 12), LIFE = Number(Q.get('life')) || 0;
+const list = $('list');
+let since = 'init';
+function add(m) {
+  const d = document.createElement('div');
+  d.className = 'msg' + (m.k === 'sc' ? ' sc t' + Math.min(7, Math.max(1, m.tier || 1)) : m.k === 'mb' ? ' mb' : '');
+  const badge = (m.o ? '<span class="bd">👑</span>' : '') + (m.m ? '<span class="bd">🔧</span>' : '') + (m.v ? '<span class="bd">⭐</span>' : '');
+  const img = m.p ? '<img class="pf" src="' + esc(m.p) + '" alt="" referrerpolicy="no-referrer">' : '<div class="pf ini" style="background:hsl(' + hueOf(m.n) + ' 60% 45%)">' + esc((m.n || '?').slice(0, 1)) + '</div>';
+  d.innerHTML = img + '<div class="bx"><div class="nm ' + (m.o ? 'own' : m.m ? 'mod' : m.v ? 'mem' : '') + '">' + esc(m.n) + badge +
+    (m.amt ? '<span class="amt">' + esc(m.amt) + '</span>' : '') + '</div>' +
+    (m.x ? '<div class="tx ' + (EMO_ONLY.test(m.x) ? 'big' : '') + '">' + esc(m.x) + '</div>' : '') + '</div>';
+  list.appendChild(d);
+  while (list.children.length > MAX) list.firstChild.remove();
+  if (LIFE > 0) setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 650); }, LIFE * 1000);
+}
+poll(async () => {
+  const r = await apiGet('a=ychat&since=' + since);
+  if (!r.ok) { showStatus(yErrText(r.error, r.msg)); if (typeof r.seq === 'number') since = r.seq; return; }
+  showStatus('');
+  (r.msgs || []).forEach((m, i) => setTimeout(() => add(m), i * 250));
+  since = r.seq;
+}, 3000);
+</script></body></html>

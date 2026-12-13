@@ -33,6 +33,10 @@ label{display:block;margin:12px 0 6px;font-size:13px;color:var(--mut)}
 #dmRow{display:flex;gap:8px;margin-top:10px}
 #dmRow input{flex:1}
 #dmRow button{white-space:nowrap}
+#emoPick{display:none;margin-top:8px;padding:8px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid var(--bd);grid-template-columns:repeat(8,1fr);gap:2px;max-height:190px;overflow:auto;animation:fadeDown .25s both}
+#emoPick.on{display:grid}
+#emoPick button{font-size:22px;padding:5px 0;border:0;background:transparent;cursor:pointer;border-radius:10px;transition:transform .12s,background .15s}
+#emoPick button:hover{background:rgba(124,108,255,.25);transform:scale(1.2)}
 #dmMsg{min-height:18px;font-size:13px;margin-top:6px;color:var(--mut)}
 </style></head><body><div class="wrap box">
 <div class="brand"><div class="logo">🎬</div><h1>影片投稿<small>貼上連結，等管理員審核後播放</small></h1></div>
@@ -55,7 +59,8 @@ label{display:block;margin:12px 0 6px;font-size:13px;color:var(--mut)}
 <div class="card" id="social" style="display:none">
   <div class="top"><b>💬 觀眾互動</b><span id="viewers"></span></div>
   <div id="rx"></div>
-  <div id="dmRow"><input type="text" id="dmText" maxlength="30" placeholder="送一則彈幕（最多 30 字），會飄過播放畫面" autocomplete="off"><button class="btn" id="dmGo">送出</button></div>
+  <div id="dmRow"><button class="btn gray" id="emoBtn" type="button" aria-label="表情" style="padding:0 14px;font-size:20px">😊</button><input type="text" id="dmText" maxlength="30" placeholder="送一則彈幕（最多 30 字），會飄過播放畫面" autocomplete="off"><button class="btn" id="dmGo">送出</button></div>
+  <div id="emoPick"></div>
   <div id="dmMsg"></div>
 </div>
 
@@ -239,4 +244,17 @@ async function ping() { try { const r = await apiPost({ action: 'ping', by: getC
 ping(); setInterval(ping, 25000);
 
 refresh(); setInterval(refresh, 10000); setInterval(paint, 1000);
+
+// ---------- 彈幕表情選單 ----------
+const EMO_ALL = '😀 😁 😂 🤣 😊 😍 😘 😎 🤩 🥳 😮 😲 😢 😭 😡 🤔 🙄 😴 🤗 🥰 👍 👏 🙌 🙏 💪 🔥 ❤️ 🧡 💛 💚 💙 💜 💯 ✨ 🎉 🎁 🎶 ⭐ 🌈 🍀 🐱 🐶 🐰 🦊 🐼 🍕 🍔 🍜 🍰 🍺 ☕ ⚽ 🎮 🚀 👀 💥 🫶 😆 😅 🤪 😏 🥺 😱 🤯 🤝'.split(' ');
+$('emoPick').innerHTML = EMO_ALL.map(e => '<button type="button" data-x="' + e + '">' + e + '</button>').join('');
+$('emoBtn').onclick = () => $('emoPick').classList.toggle('on');
+$('emoPick').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const inp = $('dmText'), ins = b.dataset.x, max = inp.maxLength > 0 ? inp.maxLength : 30;
+  if ((inp.value + ins).length > max) { dmSay('字數已達上限', false); return; }
+  const s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, e2 = inp.selectionEnd == null ? s : inp.selectionEnd;
+  inp.value = inp.value.slice(0, s) + ins + inp.value.slice(e2);
+  inp.focus(); const pos = s + ins.length; try { inp.setSelectionRange(pos, pos); } catch (x) {}
+});
 </script></body></html>
