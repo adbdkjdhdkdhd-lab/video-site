@@ -28,9 +28,9 @@ function parseVideo(u) {
   }
   return null;
 }
-async function apiGet() {
+async function apiGet(extra) {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), 25000);
-  try { const r = await fetch(API + '?t=' + Date.now(), { signal: c.signal }); return await r.json(); }
+  try { const r = await fetch(API + '?t=' + Date.now() + (extra ? '&' + extra : ''), { signal: c.signal }); return await r.json(); }
   finally { clearTimeout(t); }
 }
 async function apiPost(body) {
@@ -97,6 +97,19 @@ function getFp() {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (window.__fp = 'f' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36));
+}
+
+// 查詢自己的公開 IP（無痕模式下 IP 不會變，後端用它一起判斷冷卻）。失敗就回傳空字串，不影響投稿。
+async function getIp() {
+  if (window.__ip !== undefined) return window.__ip;
+  const tryGet = async (u, parse) => {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 3500);
+    try { const r = await fetch(u, { signal: c.signal, cache: 'no-store' }); return parse(await r.text()); }
+    catch (e) { return ''; } finally { clearTimeout(t); }
+  };
+  let ip = await tryGet('https://api.ipify.org?format=json', t => (JSON.parse(t).ip || ''));
+  if (!ip) ip = await tryGet('https://www.cloudflare.com/cdn-cgi/trace', t => ((t.match(/^ip=(.+)$/m) || [])[1] || ''));
+  return (window.__ip = String(ip || '').trim());
 }
 
 async function embeddable(url) {

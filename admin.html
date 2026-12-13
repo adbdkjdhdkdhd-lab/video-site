@@ -85,9 +85,24 @@
             <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sOne"> 每人同時只能 1 部</span></div>
             <div><label>待播清單上限（部，1～200）</label><input type="number" id="sQueue" min="1" max="200" step="1"></div>
             <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sStrict"> 同裝置特徵視為同一人（防無痕）</span></div>
+            <div><label>&nbsp;</label><span class="sw"><input type="checkbox" id="sIp"> 同 IP 視為同一人（防無痕）</span></div>
           </div>
           <div class="muted">FB/IG/B站/TikTok 無法偵測播完，所以用「其他平台每部播放」時間自動結束（0 = 要手動按停止）。</div>
           <button class="btn ok" id="bSave" style="margin-top:8px">💾 儲存設定</button>
+        </div>
+
+        <div class="sec">
+          <h3>💬 互動與公告</h3>
+          <div class="fg">
+            <div><span class="sw"><input type="checkbox" id="iReact"> 開啟表情反應</span></div>
+            <div><span class="sw"><input type="checkbox" id="iDm"> 開啟彈幕留言</span></div>
+          </div>
+          <div class="fg" style="grid-template-columns:1fr"><div><label>彈幕禁字（用逗號分隔，含有就無法送出）</label><input type="text" id="iBad" maxlength="200" placeholder="例如：詞1,詞2"></div></div>
+          <button class="btn ok" id="bSocial">💾 儲存互動設定</button>
+          <div class="muted">被「給冷卻」的人（人員管理）也無法發彈幕，等於禁言。</div>
+          <div class="fg" style="grid-template-columns:1fr;margin-top:14px"><div><label>📢 公告（播放畫面頂端跑馬燈＋投稿頁橫幅，最多 60 字）</label><input type="text" id="nText" maxlength="60" placeholder="例如：5 分鐘後抽獎，記得投稿！"></div></div>
+          <button class="btn" id="bNotice">📢 廣播</button>
+          <button class="btn gray" id="bNoticeOff">關閉公告</button>
         </div>
 
         <div class="sec">
@@ -109,6 +124,7 @@
           <div><b id="sQ">0</b><span class="muted">待播</span></div>
           <div><b id="sP">--:--</b><span class="muted">剩餘播放</span></div>
           <div><b id="sCd">-</b><span class="muted">每人冷卻</span></div>
+          <div><b id="sV">-</b><span class="muted">在線觀眾</span></div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center">
           <h3>待播清單</h3><button class="btn red s" id="bClear">清空</button>
@@ -119,7 +135,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center">
           <h3>👥 人員管理</h3><button class="btn gray s" id="bPeople">重新整理</button>
         </div>
-        <div class="muted" style="margin:6px 0 10px">投稿過的暱稱都會出現在這裡。輸入分鐘按「給冷卻」，該暱稱與同一裝置在時間內都不能投稿（換無痕、換暱稱也一樣）；按「解除」可立刻清除。</div>
+        <div class="muted" style="margin:6px 0 10px">投稿過的暱稱與 IP 都會出現在這裡。輸入分鐘按「給冷卻」，該暱稱、同一裝置、同一 IP 在時間內都不能投稿（換無痕、換暱稱也一樣）；按「解除」可立刻清除。</div>
         <div id="people"><p class="muted">載入中…</p></div>
       </div>
     </div>
@@ -133,13 +149,14 @@ let pw = sessionStorage.getItem('adm') || '', state = null, timer = null, offset
 let ptimer = null, people = [], peopleAt = 0, peopleSig = '';
 let mismatchSince = 0, lastSig = '', previewId = null, pvMuted = true, pvKey = '', ticking = false, filled = false;
 const nowS = () => Date.now() + offset;
-function setState(s) { state = s; offset = s.now - Date.now(); render(); if (!filled) fillSettings(); }
+function setState(s) { state = s; offset = s.now - Date.now(); render(); if (!filled) fillSettings(); const v = $('sV'); if (v) v.textContent = typeof s.viewers === 'number' ? s.viewers : '-'; }
 
 function fillSettings() {
   if (!state || !state.settings) return;
   const S = state.settings;
-  $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending; $('sQueue').value = S.maxQueue || 50; $('sStrict').checked = S.strict !== false;
+  $('sMax').value = S.maxMin; $('sOther').value = S.otherMin; $('sCdIn').value = S.cdMin; $('sOne').checked = !!S.onePending; $('sQueue').value = S.maxQueue || 50; $('sStrict').checked = S.strict !== false; $('sIp').checked = S.ipOn !== false;
   $('sMsg').value = S.closedMsg || ''; $('lUrl').value = (S.live && S.live.url) || ''; $('lTitle').value = (S.live && S.live.title) || '';
+  $('iReact').checked = S.reactOn !== false; $('iDm').checked = S.dmOn !== false; $('iBad').value = S.badWords || ''; $('nText').value = S.notice || '';
   filled = true;
 }
 function playerState() {
@@ -322,8 +339,22 @@ $('bOpen').onclick = async () => {
   else toast(open ? '✅ 已開放投稿' : '🚫 已停止投稿，觀眾會看到停止訊息（最多 10 秒內更新）');
 };
 $('bSave').onclick = async () => {
-  const r = await act({ action: 'setSettings', maxMin: $('sMax').value, otherMin: $('sOther').value, cdMin: $('sCdIn').value, onePending: $('sOne').checked, strict: $('sStrict').checked, maxQueue: $('sQueue').value, closedMsg: $('sMsg').value });
+  const r = await act({ action: 'setSettings', maxMin: $('sMax').value, otherMin: $('sOther').value, cdMin: $('sCdIn').value, onePending: $('sOne').checked, strict: $('sStrict').checked, ipOn: $('sIp').checked, maxQueue: $('sQueue').value, closedMsg: $('sMsg').value });
   if (r.ok) { fillSettings(); toast('✅ 設定已儲存，立即生效'); }
+};
+$('bSocial').onclick = async () => {
+  const r = await act({ action: 'setSettings', reactOn: $('iReact').checked, dmOn: $('iDm').checked, badWords: $('iBad').value });
+  if (r.ok) { fillSettings(); toast('✅ 互動設定已儲存'); }
+};
+$('bNotice').onclick = async () => {
+  const t = $('nText').value.trim();
+  if (!t) { toast('請先輸入公告內容'); return; }
+  const r = await act({ action: 'setSettings', notice: t, noticeOn: true });
+  if (r.ok) toast('📢 已廣播，播放畫面頂端與投稿頁會顯示');
+};
+$('bNoticeOff').onclick = async () => {
+  const r = await act({ action: 'setSettings', noticeOn: false });
+  if (r.ok) toast('已關閉公告');
 };
 $('bLive').onclick = async () => {
   const u = $('lUrl').value.trim();
@@ -355,7 +386,7 @@ function renderPeople() {
   box.innerHTML = people.map(p => {
     const m = leftMs(p.manual) > 0, a = leftMs(p.auto) > 0;
     return `<div class="person ${m || a ? 'cdon' : ''}" data-nk="${esc(p.nk)}">
-      <div class="nm">👤 ${esc(p.nick)}<small>${p.queued ? '<span class="tag que">排隊 ' + p.queued + ' 部</span> ' : ''}${m ? '<span class="tag cdp">管理員冷卻 <span data-m="' + esc(p.nk) + '"></span></span> ' : ''}${a ? '<span class="tag cdp">自動冷卻 <span data-a="' + esc(p.nk) + '"></span></span>' : ''}${!p.queued && !m && !a ? '目前沒有限制' : ''}</small></div>
+      <div class="nm">👤 ${esc(p.nick)}<small>${p.ip ? 'IP：' + esc(p.ip) + '<br>' : ''}${p.queued ? '<span class="tag que">排隊 ' + p.queued + ' 部</span> ' : ''}${m ? '<span class="tag cdp">管理員冷卻 <span data-m="' + esc(p.nk) + '"></span></span> ' : ''}${a ? '<span class="tag cdp">自動冷卻 <span data-a="' + esc(p.nk) + '"></span></span>' : ''}${!p.queued && !m && !a ? '目前沒有限制' : ''}</small></div>
       <input type="number" min="1" max="10080" step="1" value="10" data-in="${esc(p.nk)}" title="分鐘"> <span class="muted">分</span>
       <button class="btn warn s" data-give="${esc(p.nk)}">⏱ 給冷卻</button>
       <button class="btn gray s" data-free="${esc(p.nk)}">✅ 解除</button>

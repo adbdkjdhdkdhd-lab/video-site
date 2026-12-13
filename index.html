@@ -20,6 +20,20 @@ label{display:block;margin:12px 0 6px;font-size:13px;color:var(--mut)}
 #liveFrame iframe{width:100%;height:100%;border:0}
 .pill{background:var(--bad);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800;animation:b 1.4s infinite}
 @keyframes b{50%{opacity:.55}}
+#notice{display:none;margin:0 0 14px;padding:11px 16px;border-radius:14px;font-weight:700;color:#fff;background:linear-gradient(90deg,rgba(124,108,255,.9),rgba(0,183,255,.9));box-shadow:0 8px 26px rgba(124,108,255,.28);animation:noticeIn .5s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes noticeIn{from{opacity:0;transform:translateY(-10px) scale(.97)}}
+#social{margin-bottom:14px}
+#social .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+#viewers{font-size:13px;color:var(--mut)}#viewers b{color:var(--ok)}
+#rx{display:flex;gap:8px;flex-wrap:wrap;position:relative}
+.rbtn{flex:1;min-width:48px;font-size:24px;padding:8px 0;border-radius:14px;border:1px solid var(--bd);background:rgba(255,255,255,.06);cursor:pointer;transition:transform .15s,background .2s;user-select:none;-webkit-tap-highlight-color:transparent}
+.rbtn:hover{background:rgba(124,108,255,.2)}.rbtn:active{transform:scale(.88)}
+.fly{position:absolute;bottom:40px;font-size:26px;pointer-events:none;animation:flyUp 1s ease-out forwards}
+@keyframes flyUp{to{transform:translate(var(--x,0),-90px) scale(1.4);opacity:0}}
+#dmRow{display:flex;gap:8px;margin-top:10px}
+#dmRow input{flex:1}
+#dmRow button{white-space:nowrap}
+#dmMsg{min-height:18px;font-size:13px;margin-top:6px;color:var(--mut)}
 </style></head><body><div class="wrap box">
 <div class="brand"><div class="logo">🎬</div><h1>影片投稿<small>貼上連結，等管理員審核後播放</small></h1></div>
 
@@ -37,6 +51,14 @@ label{display:block;margin:12px 0 6px;font-size:13px;color:var(--mut)}
 
 <div class="card" id="closed">🚫 <b id="closedT">目前已停止投稿</b></div>
 
+<div id="notice"></div>
+<div class="card" id="social" style="display:none">
+  <div class="top"><b>💬 觀眾互動</b><span id="viewers"></span></div>
+  <div id="rx"></div>
+  <div id="dmRow"><input type="text" id="dmText" maxlength="30" placeholder="送一則彈幕（最多 30 字），會飄過播放畫面" autocomplete="off"><button class="btn" id="dmGo">送出</button></div>
+  <div id="dmMsg"></div>
+</div>
+
 <div class="card" id="form">
   <div id="nickRow">
     <label>你的暱稱（只需要輸入一次）</label>
@@ -53,14 +75,19 @@ label{display:block;margin:12px 0 6px;font-size:13px;color:var(--mut)}
   <ul class="rules">
     <li id="rule"></li>
     <li>支援 YouTube、Facebook、Instagram、Bilibili、TikTok（需為公開影片、完整網址，短網址如 vm.tiktok.com、b23.tv 不支援）、mp4/webm</li>
-    <li>YouTube 影片必須「允許嵌入」，否則無法播放</li>
-    <li>禁止政治、色情、暴力等不當內容，管理員可隨時黑屏、靜音或刪除</li>
+    <li>YouTube 影片必須「允許嵌入」，否則無法播放，請換一部或改貼 mp4 連結</li>
+    <li>你的暱稱與「想說的話」會在影片播放前用語音唸出，並顯示在播放畫面上，請勿填入個資或不雅字詞</li>
+    <li>冷卻會以你的瀏覽器、裝置、網路與暱稱一併判斷，換無痕視窗或改暱稱不會重新計算</li>
+    <li>表情與彈幕會即時出現在播放畫面：彈幕最多 30 字、每 4 秒一則，請勿洗版、人身攻擊或發廣告，違規者會被禁言</li>
+    <li>禁止政治、色情、暴力等不當內容，管理員可隨時黑屏、靜音、刪除影片或禁言</li>
   </ul>
 </div>
 </div>
 <script src="config.js"></script><script src="common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const safeIp = async () => { try { return typeof getIp === 'function' ? await getIp() : ''; } catch (e) { return ''; } };
+const safeFp = () => { try { return typeof getFp === 'function' ? getFp() : ''; } catch (e) { return ''; } };
 let offset = 0, st = null, netErr = '', me = { wait: 0, pending: false, at: 0 };
 
 // ---- 暱稱（存在這個瀏覽器，只需輸入一次）----
@@ -98,7 +125,7 @@ $('go').onclick = async () => {
   msg.textContent = '送出中…';
   try {
     const title = await fetchTitle(url);
-    const r = await apiPost({ action: 'add', url, title, nick, say, by: getClientId(), fp: getFp() });
+    const r = await apiPost({ action: 'add', url, title, nick, say, by: getClientId(), fp: safeFp(), ip: await safeIp() });
     if (r.ok) { setNick(nick); showNick(); msg.className = 'okc'; msg.textContent = '✅ 已送出，等待管理員播放'; $('url').value = ''; $('say').value = ''; $('pv').style.display = 'none'; refresh(); }
     else {
       msg.className = 'errc';
@@ -107,7 +134,7 @@ $('go').onclick = async () => {
         r.error === 'dup' ? '這部已經在清單中' : r.error === 'needinfo' ? '請填寫暱稱和想說的話' : '送出失敗';
       if (r.error === 'closed') refresh();
     }
-  } catch (e) { msg.className = 'errc'; msg.textContent = '連線失敗，請稍後再試'; }
+  } catch (e) { msg.className = 'errc'; msg.textContent = '連線失敗，請稍後再試' + (e && e.name === 'AbortError' ? '（後端回應逾時）' : e && e.message ? '（' + String(e.message).slice(0, 60) + '）' : ''); }
   $('go').disabled = false;
 };
 $('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
@@ -159,8 +186,57 @@ function paint() {
 async function refresh() {
   try { st = await apiGet(); offset = st.now - Date.now(); netErr = ''; }
   catch (e) { if (!st) netErr = '❌ 連不上後端：請管理員檢查 config.js 的網址，以及 Apps Script 部署權限是否為「所有人」'; }
-  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId(), fp: getFp(), nick: getNick() || $('nick').value.trim() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
+  if (st) { try { const r = await apiPost({ action: 'me', by: getClientId(), fp: safeFp(), ip: await safeIp(), nick: getNick() || $('nick').value.trim() }); if (r && r.ok) me = { wait: r.wait, pending: r.pending, at: Date.now() }; } catch (e) {} }
+  paintSocial();
   paint();
 }
+// ---------- 互動：表情 / 彈幕 / 在線人數 / 公告 ----------
+const EMOJIS = ['❤️', '😂', '👏', '🔥', '😮', '😢'];
+let pend = {}, flushT = null, dmLeft = 0;
+$('rx').innerHTML = EMOJIS.map(e => '<button class="rbtn" data-e="' + e + '" aria-label="' + e + '">' + e + '</button>').join('');
+$('rx').addEventListener('click', ev => {
+  const b = ev.target.closest('.rbtn'); if (!b) return;
+  const e = b.dataset.e;
+  pend[e] = Math.min(8, (pend[e] || 0) + 1);
+  const f = document.createElement('span'); f.className = 'fly'; f.textContent = e;
+  f.style.left = (b.offsetLeft + b.offsetWidth / 2 - 13) + 'px'; f.style.setProperty('--x', (Math.random() * 40 - 20) + 'px');
+  $('rx').appendChild(f); setTimeout(() => f.remove(), 1000);
+  if (!flushT) flushT = setTimeout(flushReact, 2200);
+});
+async function flushReact() {
+  flushT = null; const c = pend; pend = {};
+  if (!Object.keys(c).length) return;
+  try { await apiPost({ action: 'react', by: getClientId(), counts: c }); } catch (e) {}
+}
+function dmSay(t, ok) { const m = $('dmMsg'); m.textContent = t; m.style.color = ok ? 'var(--ok)' : 'var(--bad)'; }
+async function sendDm() {
+  const text = $('dmText').value.trim(); if (!text || dmLeft > 0) return;
+  const nick = getNick() || $('nick').value.trim() || '匿名';
+  $('dmGo').disabled = true;
+  try {
+    const r = await apiPost({ action: 'dm', by: getClientId(), nick, text, fp: safeFp(), ip: await safeIp() });
+    if (r && r.ok) { $('dmText').value = ''; dmSay('✅ 已送出，看看播放畫面！', true); dmLeft = 4; }
+    else dmSay({ banned: '含有不允許的字詞', muted: '你目前被管理員禁言', fast: '送太快了，請稍等幾秒', off: '彈幕目前已關閉' }[r && r.error] || '送出失敗，請稍後再試', false);
+  } catch (e) { dmSay('連線失敗，請稍後再試', false); }
+  if (dmLeft <= 0) $('dmGo').disabled = false;
+}
+$('dmGo').onclick = sendDm;
+$('dmText').addEventListener('keydown', e => { if (e.key === 'Enter') sendDm(); });
+setInterval(() => { if (dmLeft > 0) { dmLeft--; $('dmGo').textContent = dmLeft > 0 ? '再等 ' + dmLeft + ' 秒' : '送出'; if (dmLeft <= 0) $('dmGo').disabled = false; } }, 1000);
+function paintSocial() {
+  if (!st) return;
+  const sc = st.social || { react: false, dm: false };
+  $('social').style.display = (sc.react || sc.dm) ? 'block' : 'none';
+  $('rx').style.display = sc.react ? 'flex' : 'none';
+  $('dmRow').style.display = sc.dm ? 'flex' : 'none';
+  $('dmMsg').style.display = sc.dm ? 'block' : 'none';
+  if (typeof st.viewers === 'number') $('viewers').innerHTML = '👀 <b>' + st.viewers + '</b> 人在線';
+  const n = st.notice || '', box = $('notice');
+  if (n) { if (box.dataset.t !== n) { box.dataset.t = n; box.textContent = '📢 ' + n; box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; } box.style.display = 'block'; }
+  else { box.style.display = 'none'; box.dataset.t = ''; }
+}
+async function ping() { try { const r = await apiPost({ action: 'ping', by: getClientId() }); if (r && r.ok && st) { st.viewers = r.viewers; paintSocial(); } } catch (e) {} }
+ping(); setInterval(ping, 25000);
+
 refresh(); setInterval(refresh, 10000); setInterval(paint, 1000);
 </script></body></html>
